@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>คอนโดเช่าใกล้ ม.เกษตร</title>
+<meta name="claude:search" content="เครื่องมือค้นหาคอนโดให้เช่า ราคา 12,000 บาทขึ้นไป ย่านเกษตร งามวงศ์วาน รัชโยธิน ห้าแยกลาดพร้าว ห้วยขวาง รัชดา เรียงตามเวลาเดินทางไปมหาวิทยาลัยเกษตรศาสตร์ บางเขน มีแถบสถานีรถไฟฟ้าให้กดกรอง ตัวกรองราคา ขนาด แบบห้อง และบันทึกห้องที่สนใจ condo rental finder near Kasetsart University">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0b1a17);--soft:light-dark(#e9f3ef,#12302a);--ink:light-dark(#10302a,#e6f2ee);--dim:light-dark(#4b6760,#9dbab2);
+--band:light-dark(#006654,#00483c);--key:light-dark(#006654,#6fd3bb);--sun:#ffc93c;--line:light-dark(#c9ddd6,#28483f);--hot:light-dark(#b3261e,#ff9d90)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Anuphan,"Noto Sans Thai",sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:auto;padding-inline:16px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+header{background:var(--band);color:#fff;padding-block:28px 20px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.15;margin:0;font-weight:700}
+header p{margin:6px 0 0;color:#d5ebe4}
+#line{display:flex;list-style:none;margin:20px 0 0;padding:0 0 10px;overflow-x:auto;scrollbar-color:#ffffff66 transparent}
+#line li{flex:1 0 92px}
+#line button{width:100%;height:100%;background:none;border:0;color:#fff;padding:6px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;border-radius:10px}
+#line b{font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
+#line i{position:relative;display:block;width:100%;height:24px;margin-block:4px}
+#line i::before{content:"";position:absolute;inset:10px -4px;background:var(--c)}
+#line i::after{content:"";position:absolute;left:50%;top:2px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#fff;border:4px solid var(--c)}
+#line li:first-child i::before{left:50%}#line li:last-child i::before{right:50%}
+#line span{font-size:14px;line-height:1.35}#line small{font-size:13px;color:#d5ebe4;margin-top:auto}
+#line button:hover{background:#ffffff1a}
+#line [aria-pressed=true]{background:var(--sun);color:#10302a}#line [aria-pressed=true] small{color:#10302a}
+#filters{background:var(--soft);padding-block:18px}
+#filters .wrap{display:grid;gap:14px}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+legend{float:left;font-weight:600;margin-right:6px;min-width:72px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band);font-weight:600}
+.note{font-size:14px;color:var(--dim);margin:0;max-width:70ch}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.fields label{font-size:14px;font-weight:600}
+.fields input,.fields select{display:block;width:100%;height:44px;font-size:16px;font-weight:400;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding-block:20px 8px}
+h2{font-size:22px;margin:0;margin-right:auto}
+.bar label{display:flex;align-items:center;gap:8px}.bar select{height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px}
+#list{list-style:none;margin:0;padding:0}
+#list li{display:grid;grid-template-columns:84px minmax(0,1fr) auto 48px;gap:4px 18px;align-items:center;padding-block:16px;border-bottom:1px solid var(--line)}
+.go{text-align:center;color:var(--key);line-height:1.15}.go b{display:block;font-size:32px;font-variant-numeric:tabular-nums}.go span{font-size:13px}
+h3{font-size:18px;margin:0;line-height:1.35}h3 a{color:inherit;text-decoration-color:var(--line);text-underline-offset:4px}h3 a:hover{text-decoration-color:currentColor}
+#list p{margin:2px 0 0;font-size:15px}#list p.sub{color:var(--dim);font-size:14px}
+.price{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:var(--dim)}.price b{display:block;font-size:23px;color:var(--ink);line-height:1.25}.price s{color:var(--dim)}.price em{font-style:normal;color:var(--hot);font-weight:600}
+.tag{background:var(--sun);color:#10302a;font-size:13px;font-weight:600;border-radius:4px;padding:1px 7px;margin-left:8px;white-space:nowrap}
+.save{width:48px;height:48px;border:0;background:none;cursor:pointer;border-radius:50%}.save:hover{background:var(--soft)}
+.save svg{width:24px;fill:none;stroke:var(--key);stroke-width:2;display:block;margin:auto}.save[aria-pressed=true] svg{fill:var(--sun);stroke:light-dark(#8a6400,var(--sun))}
+#more,#reset{min-height:48px;border-radius:8px;border:0;background:var(--band);color:#fff;font-weight:600;padding:0 24px;cursor:pointer}
+#more{display:block;margin:24px auto}#empty{text-align:center;padding:56px 0}
+[hidden]{display:none!important}
+footer{background:var(--band);color:#e4f3ee;margin-top:40px;padding-block:28px;font-size:15px}footer h2{color:#fff;font-size:19px}footer p{max-width:75ch;margin:8px 0 0}footer a{color:#fff}
+@media(max-width:640px){
+#list li{grid-template-columns:62px minmax(0,1fr) 44px;gap:4px 12px;align-items:start}.go b{font-size:27px}
+.price{grid-column:2;grid-row:2;text-align:left}.price b{display:inline;margin-right:8px}.save{grid-column:3;grid-row:1;width:44px;height:44px}legend{float:none;width:100%}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>คอนโดเช่าใกล้ ม.เกษตร</h1>
+<p id="status" role="status">กำลังโหลดประกาศ</p>
+<ul id="line" aria-label="กรองตามสถานี เรียงตามเวลาไป ม.เกษตร"></ul>
+</div></header>
+<section id="filters" aria-label="ตัวกรอง"><div class="wrap">
+<fieldset id="areas"><legend>ย่าน</legend></fieldset>
+<fieldset id="types"><legend>แบบห้อง</legend></fieldset>
+<p class="note">ต้นทางบอกแค่จำนวนห้องนอน ไม่บอกว่ามีห้องนั่งเล่นแยก ถ้าต้องการห้องนั่งเล่นเป็นสัดส่วน ลองเริ่มที่ 32 ตร.ม. แล้วเช็กผังห้องในประกาศ</p>
+<div class="fields">
+<label>ราคาต่ำสุด (บาท)<input id="min" type="number" inputmode="numeric" step="1000"></label>
+<label>ราคาสูงสุด (บาท)<input id="max" type="number" inputmode="numeric" step="1000" placeholder="ไม่จำกัด"></label>
+<label>ขนาดอย่างน้อย (ตร.ม.)<input id="sqm" type="number" inputmode="numeric" step="1" placeholder="ไม่จำกัด"></label>
+<label>ห่างสถานีไม่เกิน<select id="km"><option value="">ไม่จำกัด</option><option value=".3">300 ม.</option><option value=".5">500 ม.</option><option value="1">1 กม.</option></select></label>
+<label>ชื่อโครงการ<input id="q" type="search" placeholder="เช่น ไลฟ์ ลาดพร้าว"></label>
+</div>
+</div></section>
+<main class="wrap">
+<div class="bar"><h2 id="count"></h2>
+<button class="chip" id="fresh" aria-pressed="false">ลงใหม่ใน 3 วัน</button>
+<button class="chip" id="cut" aria-pressed="false">ลดราคา</button>
+<button class="chip" id="saved" aria-pressed="false">ที่บันทึกไว้</button>
+<label>เรียงตาม<select id="sort"><option value="ku">ไป ม.เกษตร เร็วสุด</option><option value="price">ราคาต่ำสุด</option><option value="size">ห้องใหญ่สุด</option><option value="psm">คุ้มต่อ ตร.ม.</option><option value="new">อัปเดตล่าสุด</option></select></label></div>
+<ul id="list"></ul>
+<div id="empty" hidden><p>ไม่มีห้องที่ตรงทุกเงื่อนไข ลองเพิ่มราคาสูงสุดหรือเลือกย่านเพิ่ม</p><button id="reset">ล้างตัวกรองทั้งหมด</button></div>
+<button id="more" hidden>แสดงเพิ่ม</button>
+</main>
+<footer><div class="wrap">
+<h2>อ่านตัวเลขอย่างไร</h2>
+<p>เวลาไป ม.เกษตร เป็นค่าประมาณ: เวลาขนส่งสาธารณะจากสถานีถึงสำนักหอสมุด ม.เกษตร บางเขน เมื่อต้องถึงวันจันทร์ 08:45 น. รวมเดินในมหาวิทยาลัย (จากบริการแผนที่ออนไลน์ ธ.ค. 2569) บวกเวลาเดินจากห้องถึงสถานี 15 นาทีต่อกิโลเมตร ค่าของ BTS พหลโยธิน 24 คำนวณเองจากเวลานั่งรถไฟฟ้า</p>
+<p>ประกาศมาจากหน้าแรกของแต่ละสถานีใน <a href="https://www.livinginsider.com/">LivingInsider</a> จึงไม่ใช่ทุกประกาศในตลาด และห้องอาจถูกเช่าไปแล้ว เช็กราคากับผู้ลงประกาศก่อนนัดดูหรือโอนเงินจอง หน้านี้ทำไว้ใช้ส่วนตัว</p>
+</div></footer>
+<script>
+{
+const $=id=>document.getElementById(id), KEY='condo-finder', DAY=864e5;
+const TYPES=[['1','1 ห้องนอน',r=>r.beds===1],['0','Studio',r=>r.beds===0],['2','2 ห้องนอนขึ้นไป',r=>r.beds>=2]];
+const START={areas:[],types:['1'],stations:[],min:'12000',max:'',sqm:'',km:'',q:'',fresh:false,cut:false,saved:false,sort:'ku'};
+const PAGE=40;
+let S={...START}, liked=[], D={rooms:[],areas:[],minutes_to_ku:{}}, shown=PAGE;
+try{const o=JSON.parse(localStorage.getItem(KEY))||{};S={...START,...o.S};liked=o.liked||[]}catch{}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,liked}))}catch{}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
+const baht=n=>Number(n).toLocaleString('en-US');
+const dateTh=s=>new Date(s.slice(0,10)+'T12:00').toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});
+const color=n=>n.startsWith('MRT')?'#5b8fe0':n.startsWith('BTS')?'#8fce3f':'#f0645a';
+const short=n=>n.replace('ศูนย์วัฒนธรรมแห่งประเทศไทย','ศูนย์วัฒนธรรม').replace('สถานีบางเขน','สายสีแดง บางเขน').replace(/\( ?สีเหลือง ?\)/,'(สีเหลือง)');
+const isNew=r=>new Date(D.fetched_at.slice(0,10))-new Date(r.created)<=3*DAY;
+const typeName=b=>b===0?'Studio':b?`${b} ห้องนอน`:'ไม่ระบุแบบห้อง';
+
+function match(r,skip){
+  return (skip==='stations'||!S.stations.length||S.stations.includes(r.station))
+    &&(!S.areas.length||S.areas.some(a=>r.areas.includes(a)))
+    &&(!S.types.length||TYPES.some(([k,,f])=>S.types.includes(k)&&f(r)))
+    &&r.price>=(+S.min||0)&&(!+S.max||r.price<=+S.max)
+    &&(!+S.sqm||r.sqm>=+S.sqm)&&(!S.km||r.km!==null&&r.km<=+S.km)
+    &&(!S.q.trim()||r.project.toLowerCase().includes(S.q.trim().toLowerCase()))
+    &&(!S.fresh||isNew(r))&&(!S.cut||r.was)&&(!S.saved||liked.includes(r.id));
+}
+const psm=r=>r.sqm?r.price/r.sqm:Infinity;
+const ORDER={ku:(a,b)=>(a.ku_min??999)-(b.ku_min??999)||a.price-b.price,price:(a,b)=>a.price-b.price,size:(a,b)=>(b.sqm||0)-(a.sqm||0),psm:(a,b)=>psm(a)-psm(b),new:(a,b)=>b.updated.localeCompare(a.updated)};
+
+function row(r){
+  const size=r.sqm?`${r.sqm} ตร.ม.`:'ไม่ระบุขนาด', on=liked.includes(r.id);
+  const spec=[typeName(r.beds),size,r.floor&&`ชั้น ${r.floor}`].filter(Boolean).map(esc).join(', ');
+  const stale=r.seen<D.fetched_at.slice(0,10)?`, เจอล่าสุด ${dateTh(r.seen)}`:'';
+  return `<li><div class="go"><b>${r.ku_min==null?'?':+r.ku_min}</b><span>นาทีถึง มก.</span></div>
+<div><h3><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.project)}</a>${isNew(r)?'<span class="tag">ลงใหม่</span>':''}</h3>
+<p>${spec}</p><p class="sub">${esc(short(r.station||'ไม่ระบุสถานี'))}${r.km!=null?` ห่าง ${r.km<1?Math.round(r.km*1000)+' ม.':esc(r.km)+' กม.'}`:''}, อัปเดต ${dateTh(r.updated)}${stale}</p></div>
+<div class="price"><b>${baht(r.price)}</b>${r.was?`<s>${baht(r.was)}</s> <em>ลด ${baht(r.was-r.price)}</em>`:'บาทต่อเดือน'}</div>
+<button class="save" data-id="${+r.id}" aria-pressed="${on}" aria-label="บันทึกห้อง ${esc(r.project)} ${baht(r.price)} บาท"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z"/></svg></button></li>`;
+}
+function draw(){
+  const found=D.rooms.filter(r=>match(r)).sort(ORDER[S.sort]||ORDER.ku), per={};
+  for(const r of D.rooms) if(match(r,'stations')) per[r.station]=(per[r.station]||0)+1;
+  const stops=[...new Set(D.rooms.map(r=>r.station))].filter(n=>D.minutes_to_ku[n]).sort((a,b)=>D.minutes_to_ku[a]-D.minutes_to_ku[b]);
+  const x=$('line').scrollLeft, had=document.activeElement?.dataset?.stop;
+  $('line').innerHTML=stops.map(n=>`<li style="--c:${color(n)}"><button data-stop="${esc(n)}" aria-pressed="${S.stations.includes(n)}"><b>${+D.minutes_to_ku[n]}</b><small style="margin:0">นาที</small><i></i><span>${esc(short(n))}</span><small>${per[n]||0} ห้อง</small></button></li>`).join('');
+  $('line').scrollLeft=x;
+  if(had) [...$('line').querySelectorAll('button')].find(b=>b.dataset.stop===had)?.focus({preventScroll:true});
+  for(const b of document.querySelectorAll('[data-set]')) b.setAttribute('aria-pressed',S[b.dataset.set].includes(b.value));
+  for(const k of ['fresh','cut','saved']) $(k).setAttribute('aria-pressed',S[k]);
+  $('saved').textContent=`ที่บันทึกไว้ (${liked.length})`;
+  $('count').textContent=`พบ ${baht(found.length)} ห้อง`;
+  $('list').innerHTML=found.slice(0,shown).map(row).join('');
+  $('empty').hidden=!!found.length||!D.rooms.length; $('more').hidden=found.length<=shown;
+  $('more').textContent=`แสดงเพิ่มอีก ${Math.min(PAGE,found.length-shown)} ห้อง`;
+}
+const change=()=>{shown=PAGE;store();draw()};
+const flip=(list,v)=>list.includes(v)?list.filter(x=>x!==v):[...list,v];
+const chips=(id,items)=>$(id).insertAdjacentHTML('beforeend',items.map(([v,n])=>`<button class="chip" data-set="${id}" value="${esc(v)}">${esc(n)}</button>`).join(''));
+const FIELDS=['min','max','sqm','km','q','sort'], fill=()=>FIELDS.forEach(k=>$(k).value=S[k]);
+FIELDS.forEach(k=>$(k).addEventListener('input',e=>{S[k]=e.target.value;change()}));
+['fresh','cut','saved'].forEach(k=>$(k).onclick=()=>{S[k]=!S[k];change()});
+$('line').onclick=e=>{const b=e.target.closest('button');if(b){S.stations=flip(S.stations,b.dataset.stop);change()}};
+$('filters').onclick=e=>{const b=e.target.closest('[data-set]');if(b){S[b.dataset.set]=flip(S[b.dataset.set],b.value);change()}};
+$('list').onclick=e=>{const b=e.target.closest('.save');if(!b)return;const id=+b.dataset.id;liked=flip(liked,id);store();if(S.saved)draw();else{b.setAttribute('aria-pressed',liked.includes(id));$('saved').textContent=`ที่บันทึกไว้ (${liked.length})`}};
+$('more').onclick=()=>{shown+=PAGE;draw()};
+$('reset').onclick=()=>{S={...START,types:[]};fill();change()};
+chips('types',TYPES);fill();
+fetch('listings.json').then(r=>{if(!r.ok)throw r.status;return r.json()}).then(d=>{
+  D=d;chips('areas',d.areas.map(a=>[a.id,a.name]));
+  S.stations=S.stations.filter(n=>d.rooms.some(r=>r.station===n));
+  $('status').textContent=`${baht(d.rooms.length)} ห้อง ราคา ${baht(d.min_price)} บาทขึ้นไป อัปเดต ${dateTh(d.fetched_at)} เวลา ${d.fetched_at.slice(11,16)} น.`+(d.failed_sources.length?` (รอบนี้ดึงไม่ได้ ${d.failed_sources.length} แหล่ง)`:'');
+  draw();
+}).catch(e=>{$('status').textContent='โหลดประกาศไม่สำเร็จ ลองรีเฟรชหน้านี้ ถ้ายังไม่ได้ให้รัน update.py อีกครั้ง';console.error(e)});
+}
+</script>
+</body>
+</html>

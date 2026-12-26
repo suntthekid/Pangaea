@@ -1,0 +1,32 @@
+{
+  "min_price": 12000,
+  "keep_days": 7,
+  "walk_minutes_per_km": 15,
+  "minutes_to_ku": {
+    "BTS ม.เกษตรศาสตร์": 15,
+    "BTS เสนานิคม": 18,
+    "BTS รัชโยธิน": 20,
+    "BTS กรมป่าไม้": 22,
+    "BTS ศรีปทุม (บางบัว)": 23,
+    "BTS พหลโยธิน 24": 24,
+    "สถานีบางเขน": 25,
+    "BTS ห้าแยกลาดพร้าว": 26,
+    "BTS หมอชิต": 29,
+    "MRT พหลโยธิน": 34,
+    "MRT ลาดพร้าว": 37,
+    "MRT ลาดพร้าว ( สีเหลือง )": 37,
+    "MRT รัชดาภิเษก": 46,
+    "MRT สุทธิสาร": 47,
+    "MRT ศูนย์วัฒนธรรมแห่งประเทศไทย": 51,
+    "MRT ห้วยขวาง": 53,
+    "MRT พระราม 9": 53
+  },
+  "areas": [
+    {"id": "kaset", "name": "เกษตร", "sources": ["transit/bts-kasetsart-university-condo-rent", "transit/bts-royal-forest-department-condo-rent", "transit/bts-sena-nikhom-condo-rent"]},
+    {"id": "ngamwongwan", "name": "งามวงศ์วาน", "sources": ["transit/bang-khen-station-condo-rent"], "keywords": ["งามวงศ์วาน", "ngamwongwan", "ngam wong wan"]},
+    {"id": "ratchayothin", "name": "รัชโยธิน", "sources": ["transit/bts-ratchayothin-condo-rent", "transit/bts-phahin-yothin-24-condo-rent"]},
+    {"id": "ladprao", "name": "ห้าแยกลาดพร้าว", "sources": ["transit/bts-ha-yaek-lat-phrao-condo-rent", "transit/mrt-phahon-yothin-condo-rent"]},
+    {"id": "huaikhwang", "name": "ห้วยขวาง", "sources": ["transit/mrt-huai-khwang-condo-rent"]},
+    {"id": "ratchada", "name": "รัชดา", "sources": ["transit/mrt-ratchadaphisek-condo-rent", "transit/mrt-sutthisan-condo-rent", "transit/mrt-thailand-cultural-center-condo-rent"]}
+  ]
+}
