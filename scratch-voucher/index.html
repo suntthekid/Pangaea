@@ -54,8 +54,8 @@ li span{font-size:14px}
 @media(max-width:680px){
   .ticket{grid-template-columns:minmax(0,1fr);-webkit-mask:none;mask:none}
   .main{padding:16px}
-  .stub{border-left:0;border-top:3px dashed #ffe29a99;border-radius:0 0 22px 22px;flex-direction:row;padding:12px 18px;text-align:left;justify-content:flex-start}
-  .stub svg{width:60px;flex:none;order:-1}.stub h2{font-size:20px}
+  .stub{border-left:0;border-top:3px dashed #ffe29a99;border-radius:0 0 22px 22px;display:grid;grid-template-columns:60px minmax(0,1fr);gap:0 16px;padding:12px 18px;text-align:left}
+  .stub svg{width:60px;grid-area:1/1/3/2}.stub h2,.stub p{grid-column:2}.stub h2{font-size:20px}
   ul{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){canvas{transition:none}}
