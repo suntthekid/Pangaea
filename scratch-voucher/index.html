@@ -49,7 +49,6 @@ li svg{width:84px;display:block;margin:0 auto 6px}
 li b{display:block;font-weight:600}
 li span{font-size:14px}
 .foot{text-align:center;font-size:14px;margin:18px 0 0}
-#reset{background:none;color:var(--ink);font-size:14px;min-height:44px;padding:8px 14px;text-decoration:underline;text-underline-offset:4px}
 .bit{position:fixed;width:11px;height:16px;border-radius:3px;pointer-events:none;z-index:9}
 @media(max-width:680px){
   .ticket{grid-template-columns:minmax(0,1fr);-webkit-mask:none;mask:none}
@@ -88,7 +87,7 @@ li span{font-size:14px}
   <section>
     <h2>ของขวัญที่ซ่อนอยู่</h2>
     <ul id="list"></ul>
-    <p class="foot">ทุกใบสุ่มใหม่ แต่ละอย่างมีโอกาสเท่ากัน<br><button id="reset">ล้างประวัติการขูด</button></p>
+    <p class="foot">ขูดได้คนละ 1 ใบ แต่ละอย่างมีโอกาสเท่ากัน</p>
   </section>
 </main>
 <script>
@@ -179,15 +178,10 @@ function view(){
   $('prize').setAttribute('aria-hidden',!S.done);
   $('box').classList.toggle('done',S.done);
   $('box').classList.add('ready');
-  $('go').textContent=S.done?'ขูดใบใหม่':'เปิดเลย ไม่ขูด';
+  $('go').hidden=S.done; // ขูดได้ใบเดียว เปิดแล้วไม่มีปุ่มสุ่มใหม่
   $('say').textContent=S.done?`คุณได้รับ ${p.n}`:'';
   $('stub').textContent=S.done?'แคปหน้าจอเก็บไว้ แล้วยื่นใช้สิทธิ์ได้เลย':'ขูดให้เห็นของขวัญ แล้วยื่นบัตรนี้ให้คนให้';
-  $('list').innerHTML=P.map((q,i)=>`<li style="background:${q.c}">${art(q)}<b>${q.n}</b><span>${S.won[i]?`ขูดได้แล้ว ${S.won[i]} ใบ`:'ยังไม่เคยขูดได้'}</span></li>`).join('');
-}
-function next(){
-  // ปิดแถบขูดทันทีก่อนเปลี่ยนรางวัล กันเห็นรางวัลใหม่แวบ
-  cv.style.transition='none';foil();$('box').classList.remove('done');cv.offsetWidth;cv.style.transition='';
-  S.cur=draw();S.done=false;save();view();
+  $('list').innerHTML=P.map((q,i)=>`<li style="background:${q.c}">${art(q)}<b>${q.n}</b>${S.done&&i===S.cur?'<span>คุณได้ใบนี้</span>':''}</li>`).join('');
 }
 function party(){
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
@@ -199,14 +193,7 @@ function party(){
     b.animate([{transform:'none',opacity:1},{transform:`translate(${x*.7}px,${y}px) rotate(${z/2}deg)`,opacity:1,offset:.4,easing:'ease-in'},{transform:`translate(${x}px,${y+480}px) rotate(${z}deg)`,opacity:0}],{duration:1400+Math.random()*900,easing:'ease-out'}).onfinish=()=>b.remove();
   }
 }
-$('go').addEventListener('click',()=>S.done?next():finish());
-let armed=0;
-$('reset').addEventListener('click',()=>{
-  const b=$('reset');
-  if(!armed){b.textContent='แตะอีกครั้งเพื่อล้างและเริ่มใหม่';armed=setTimeout(()=>{armed=0;b.textContent='ล้างประวัติการขูด'},4000);return}
-  clearTimeout(armed);armed=0;b.textContent='ล้างประวัติการขูด';
-  S.won=P.map(()=>0);next();
-});
+$('go').addEventListener('click',()=>{if(!S.done)finish()});
 foil();view();
 document.fonts?.load('76px Chonburi','ขูดตรงนี้').then(()=>{if(!touched&&!S.done)foil()}).catch(()=>{});
 }
