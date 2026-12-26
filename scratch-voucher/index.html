@@ -3,19 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>บัตรขูดของขวัญ</title>
-<meta name="claude:search" content="A Thai scratch-off gift voucher, like a lottery scratch card. Rub the rose-gold foil with a finger or mouse to uncover one of four random prizes: a meal, one wish granted, a trip, or wisdom tooth treatment costs. Raspberry ticket on a coral pink ground with illustrated prizes. Also called a scratch card or gift coupon.">
+<title>Boxing Day Quest</title>
+<meta name="claude:search" content="A Thai Boxing Day scratch-off gift voucher from Tim, like a lottery scratch card. Rub the rose-gold foil with a finger or mouse to uncover one surprise gift; each device gets one card. Raspberry ticket on a coral pink ground. Also called a scratch card or gift coupon.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600&family=Chonburi&display=swap">
 <style>
 :root{color-scheme:light;--bg:#ff9c9a;--ink:#4d0a2a;--berry:#a80f4c;--deep:#7d0638;--butter:#ffe29a;--paper:#fff6ee}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.6 Anuphan,"Noto Sans Thai",sans-serif;overflow-x:clip;
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;align-items:center;color:var(--ink);font:16px/1.6 Anuphan,"Noto Sans Thai",sans-serif;overflow-x:clip;
   background:radial-gradient(circle at 50% -10%,#ffd3b0 0 32%,transparent 32.2%),radial-gradient(circle at 50% -10%,#ffb9a3 0 52%,transparent 52.2%),var(--bg)}
-main{max-width:920px;margin:auto;padding:clamp(20px,4vw,44px) 16px 48px}
+main{width:100%;max-width:920px;margin:auto;padding:clamp(20px,4vw,44px) 16px 48px}
 h1,h2,.name{font-family:Chonburi,Anuphan,serif;font-weight:400;margin:0;line-height:1.35}
 header{text-align:center;margin-bottom:22px}
 h1{font-size:clamp(32px,6vw,48px)}
 header p{margin:2px 0 0;font-size:17px}
+header .from{font:400 24px/1.5 Chonburi,Anuphan,serif;color:var(--berry)}
 
 /* ตัวบัตร: รอยบากสองข้างเจาะด้วย mask */
 .shadow{filter:drop-shadow(0 14px 0 #d9596b)}
@@ -38,24 +39,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;transi
   cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Ccircle cx='22' cy='22' r='20' fill='%23f6b93b' stroke='%23a8660c' stroke-width='2'/%3E%3Ccircle cx='22' cy='22' r='14' fill='%23ffd978' stroke='%23c98a1e' stroke-width='2'/%3E%3C/svg%3E") 22 22,grab}
 .done canvas{opacity:0;pointer-events:none}
 
-button{font:600 17px/1.3 Anuphan,"Noto Sans Thai",sans-serif;min-height:48px;padding:10px 26px;border-radius:99px;border:0;cursor:pointer;background:var(--deep);color:#fff}
-button:hover{background:#5c0428}
-:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 3px var(--ink)}
-.act{display:flex;justify-content:center;margin:36px 0 34px}
-section h2{font-size:24px;text-align:center;margin-bottom:12px}
-ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-li{border-radius:16px;padding:12px 10px 14px;text-align:center;line-height:1.4}
-li svg{width:84px;display:block;margin:0 auto 6px}
-li b{display:block;font-weight:600}
-li span{font-size:14px}
-.foot{text-align:center;font-size:14px;margin:18px 0 0}
+.foot{text-align:center;font-size:14px;margin:40px 0 0}
 .bit{position:fixed;width:11px;height:16px;border-radius:3px;pointer-events:none;z-index:9}
 @media(max-width:680px){
   .ticket{grid-template-columns:minmax(0,1fr);-webkit-mask:none;mask:none}
   .main{padding:16px}
   .stub{border-left:0;border-top:3px dashed #ffe29a99;border-radius:0 0 22px 22px;display:grid;grid-template-columns:60px minmax(0,1fr);gap:0 16px;padding:12px 18px;text-align:left}
   .stub svg{width:60px;grid-area:1/1/3/2}.stub h2,.stub p{grid-column:2}.stub h2{font-size:20px}
-  ul{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){canvas{transition:none}}
 </style>
@@ -63,7 +53,8 @@ li span{font-size:14px}
 <body>
 <main>
   <header>
-    <h1>บัตรขูดของขวัญ</h1>
+    <h1>Boxing Day Quest</h1>
+    <p class="from">จาก Tim</p>
     <p>ขูดแถบสีโรสโกลด์ แล้วลุ้นว่าได้อะไร</p>
   </header>
 
@@ -71,7 +62,7 @@ li span{font-size:14px}
     <div class="main">
       <div class="scratch" id="box">
         <div class="prize" id="prize" aria-hidden="true"></div>
-        <canvas id="foil" width="960" height="600" role="img" aria-label="แถบขูด ใช้นิ้วหรือเมาส์ถู หรือกดปุ่มเปิดเลยด้านล่าง"></canvas>
+        <canvas id="foil" width="960" height="600" role="img" aria-label="แถบขูด ใช้นิ้วหรือเมาส์ถูเพื่อเปิดของขวัญ"></canvas>
       </div>
     </div>
     <div class="stub">
@@ -81,14 +72,9 @@ li span{font-size:14px}
     </div>
   </div></div>
 
-  <div class="act"><button id="go">เปิดเลย ไม่ขูด</button></div>
   <div id="say" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
 
-  <section>
-    <h2>ของขวัญที่ซ่อนอยู่</h2>
-    <ul id="list"></ul>
-    <p class="foot">ขูดได้คนละ 1 ใบ แต่ละอย่างมีโอกาสเท่ากัน</p>
-  </section>
+  <p class="foot">ขูดได้คนละ 1 ใบ</p>
 </main>
 <script>
 {
@@ -178,10 +164,8 @@ function view(){
   $('prize').setAttribute('aria-hidden',!S.done);
   $('box').classList.toggle('done',S.done);
   $('box').classList.add('ready');
-  $('go').hidden=S.done; // ขูดได้ใบเดียว เปิดแล้วไม่มีปุ่มสุ่มใหม่
   $('say').textContent=S.done?`คุณได้รับ ${p.n}`:'';
   $('stub').textContent=S.done?'แคปหน้าจอเก็บไว้ แล้วยื่นใช้สิทธิ์ได้เลย':'ขูดให้เห็นของขวัญ แล้วยื่นบัตรนี้ให้คนให้';
-  $('list').innerHTML=P.map((q,i)=>`<li style="background:${q.c}">${art(q)}<b>${q.n}</b>${S.done&&i===S.cur?'<span>คุณได้ใบนี้</span>':''}</li>`).join('');
 }
 function party(){
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
@@ -193,7 +177,6 @@ function party(){
     b.animate([{transform:'none',opacity:1},{transform:`translate(${x*.7}px,${y}px) rotate(${z/2}deg)`,opacity:1,offset:.4,easing:'ease-in'},{transform:`translate(${x}px,${y+480}px) rotate(${z}deg)`,opacity:0}],{duration:1400+Math.random()*900,easing:'ease-out'}).onfinish=()=>b.remove();
   }
 }
-$('go').addEventListener('click',()=>{if(!S.done)finish()});
 foil();view();
 document.fonts?.load('76px Chonburi','ขูดตรงนี้').then(()=>{if(!touched&&!S.done)foil()}).catch(()=>{});
 }
