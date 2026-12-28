@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตรวจความพร้อมก่อนยื่นตาม TOR</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+<header class="top">
+  <div class="wrap">
+    <div class="bar">
+      <p class="brand">ตรวจความพร้อมก่อนยื่นตาม TOR</p>
+      <div class="menu">
+        <button type="button" id="print">พิมพ์รายงาน</button>
+        <button type="button" id="csv">ส่งออก Excel (CSV)</button>
+        <button type="button" id="backup">บันทึกไฟล์สำรอง</button>
+        <button type="button" id="restore">เปิดไฟล์สำรอง</button>
+        <button type="button" id="blank">เริ่ม TOR ใหม่</button>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <p class="sample" id="sampleNote" hidden>ข้อมูลที่เห็นเป็นตัวอย่างสมมติสำหรับลองใช้ กด "เริ่ม TOR ใหม่" เมื่อพร้อมกรอกของจริง</p>
+    <div class="verdict">
+      <div role="status">
+        <h1 id="vTitle"></h1>
+        <p id="vSub"></p>
+      </div>
+      <dl class="figs">
+        <div class="lead"><dt>คะแนนที่คาดว่าจะได้</dt><dd id="fScore"></dd><dd class="note" id="fScoreNote"></dd></div>
+        <div><dt>คุณสมบัติบังคับที่ผ่าน</dt><dd id="fQual"></dd></div>
+        <div><dt>ขอบเขตงานที่ตอบแล้ว</dt><dd id="fScope"></dd></div>
+      </dl>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <details class="info" id="infoBox">
+    <summary>ข้อมูลโครงการ: <span id="infoName"></span></summary>
+    <div class="fields">
+      <label class="w2">ชื่อโครงการ<input data-info="name"></label>
+      <label>หน่วยงานเจ้าของ TOR<input data-info="agency"></label>
+      <label>ผู้ยื่นข้อเสนอ<input data-info="bidder"></label>
+      <label>วันยื่นข้อเสนอ<input data-info="deadline" type="date"></label>
+      <label>คะแนนรวมขั้นต่ำที่ผ่าน<input data-info="minTotal" inputmode="decimal"></label>
+    </div>
+  </details>
+
+  <div class="tabs" role="tablist" aria-label="หมวดการตรวจ">
+    <button type="button" role="tab" id="t-quals" data-tab="quals" aria-controls="panel">คุณสมบัติ <span></span></button>
+    <button type="button" role="tab" id="t-scope" data-tab="scope" aria-controls="panel">ขอบเขตงาน <span></span></button>
+    <button type="button" role="tab" id="t-scores" data-tab="scores" aria-controls="panel">คะแนน <span></span></button>
+    <button type="button" role="tab" id="t-issues" data-tab="issues" aria-controls="panel">สิ่งที่ต้องทำ <span></span></button>
+  </div>
+  <section id="panel" role="tabpanel"></section>
+  <p class="foot">ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ผลสรุปมาจากข้อมูลที่กรอก ต้องเทียบกับ TOR ฉบับจริงก่อนยื่นทุกครั้ง</p>
+</main>
+
+<dialog id="paste" aria-labelledby="pTitle">
+  <form method="dialog">
+    <h2 id="pTitle"></h2>
+    <p>คัดลอกตารางจาก Excel มาวางได้เลย เรียงคอลัมน์ตามนี้ หรือวางข้อความบรรทัดละข้อ</p>
+    <p class="cols" id="pCols"></p>
+    <label>ข้อมูลที่จะวาง<textarea id="pText" rows="7"></textarea></label>
+    <div id="pPreview" aria-live="polite"></div>
+    <div class="acts">
+      <button type="button" class="main" id="pAdd" disabled>เพิ่มรายการ</button>
+      <button value="cancel">ยกเลิก</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden><span></span><button type="button">เลิกทำ</button></div>
+</div>
+<article id="report"></article>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
