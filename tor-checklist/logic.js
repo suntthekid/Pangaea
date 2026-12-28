@@ -106,22 +106,85 @@
     scores: ['ref', 'text', 'weight', 'score'],
   };
   const HEAD = { ref: 'ข้อ TOR', text: 'ข้อกำหนด', mandatory: 'บังคับ', need: 'ขั้นต่ำ', have: 'ของเรา', evidence: 'หลักฐาน', weight: 'น้ำหนัก', score: 'คะแนน' };
-  const optional = v => /^(ไม่|ไม่ใช่|ไม่บังคับ|no|n|false|0)$/i.test(String(v ?? '').trim());
+  // ชื่อหัวตารางที่พบบ่อย ใช้จับคู่คอลัมน์แทนการเดาจากลำดับ
+  const ALIAS = {
+    ref: ['ข้อtor', 'ข้อ', 'เลขข้อ', 'ข้อที่', 'ลำดับ', 'ลำดับที่', 'ที่'],
+    text: ['ข้อกำหนด', 'คุณสมบัติ', 'รายการ', 'รายละเอียด', 'ขอบเขตงาน', 'เกณฑ์', 'เกณฑ์การพิจารณา', 'เกณฑ์การให้คะแนน'],
+    mandatory: ['บังคับ', 'ข้อบังคับ', 'บังคับ/ไม่บังคับ'],
+    need: ['ขั้นต่ำ', 'เกณฑ์ขั้นต่ำ', 'ตัวเลขขั้นต่ำ'],
+    have: ['ของเรา', 'ตัวเลขของเรา', 'ของบริษัท'],
+    evidence: ['หลักฐาน', 'เอกสาร', 'เอกสารหลักฐาน', 'หน้า', 'หน้าในข้อเสนอ', 'หน้าในข้อเสนอหรือหลักฐาน'],
+    weight: ['น้ำหนัก', 'คะแนนเต็ม'],
+    score: ['คะแนน', 'คะแนนที่คาด', 'คะแนนที่ได้'],
+  };
+  const NO = /^(ไม่|ไม่ใช่|ไม่บังคับ|no|n|false|0)$/i, YES = /^(|ใช่|บังคับ|yes|y|true|1)$/i;
 
-  function parseRows(tab, text) {
-    let rows = parseTSV(text);
-    if (rows.length && rows[0].some(c => c === HEAD.text || c === HEAD.ref)) rows = rows.slice(1);
-    return rows.map(cells => {
-      if (cells.length === 1) {
+  // หัวที่ขึ้นต้นด้วยคำเหล่านี้ เช่น "คุณสมบัติของผู้ยื่นข้อเสนอ" หรือ "ขั้นต่ำ ล้านบาท"
+  const PREFIX = { need: ['ขั้นต่ำ', 'เกณฑ์ขั้นต่ำ'], have: ['ของเรา', 'ตัวเลขของเรา'], text: ['คุณสมบัติ', 'ข้อกำหนด', 'รายละเอียด', 'ขอบเขต', 'เกณฑ์'] };
+  const SCALE = { สิบ: 10, ร้อย: 100, พัน: 1e3, หมื่น: 1e4, แสน: 1e5, ล้าน: 1e6 };
+  // หน่วยในหัวตาราง เช่น "(ล้านบาท)" ถ้าทิ้งไป 3 ล้านจะกลายเป็น 3 และตัดสินผ่านผิด
+  function headerUnit(cell) {
+    const m = /(?:สิบ|ร้อย|พัน|หมื่น|แสน|ล้าน)+/.exec(cell);
+    return m && { name: m[0], by: m[0].match(/สิบ|ร้อย|พัน|หมื่น|แสน|ล้าน/g).reduce((a, w) => a * SCALE[w], 1) };
+  }
+
+  function headerMap(tab, cells) {
+    const keys = cells.map(c => {
+      const n = c.replace(/\([^)]*\)|\s/g, '').toLowerCase(), cols = COLS[tab];
+      return cols.find(k => ALIAS[k].includes(n))
+        || ['need', 'have', 'text'].find(k => cols.includes(k) && PREFIX[k].some(p => n.startsWith(p))) || null;
+    });
+    const hits = new Set(keys.filter(Boolean));
+    if (!hits.has('text') || (cells.filter(Boolean).length > 1 && hits.size < 2)) return null;
+    return keys.map((k, i) => (keys.indexOf(k) === i ? k : null));
+  }
+
+  // คืนรายการพร้อมจุดที่น่าสงสัย เพื่อให้คนเห็นก่อนเพิ่มว่าค่าลงถูกช่องหรือไม่
+  function parsePaste(tab, text) {
+    let lines = parseTSV(text), keys = COLS[tab], ignored = [], map = null, skip = 0;
+    const units = {}, notes = [], warnings = [], rows = [];
+    // ตารางราชการมักมีแถวชื่อเรื่องอยู่เหนือหัวตาราง จึงหาหัวใน 3 แถวแรก
+    for (let i = 0; i < Math.min(3, lines.length) && !map; i++) {
+      const m = headerMap(tab, lines[i]);
+      if (m && (i === 0 || m.filter(Boolean).length > 1)) { map = m; skip = i + 1; }
+    }
+    if (map) {
+      const head = lines[skip - 1];
+      ignored = head.filter((c, i) => c && !map[i]);
+      if (skip > 1) notes.push(`ข้าม ${skip - 1} แถวที่อยู่เหนือหัวตาราง`);
+      for (const k of ['need', 'have']) {
+        const i = map.indexOf(k), u = i >= 0 ? headerUnit(head[i]) : null;
+        if (u) { units[k] = u; notes.push(`คอลัมน์${HEAD[k]}ระบุหน่วย${u.name} แปลงเป็นจำนวนเต็มให้แล้ว ตรวจตัวเลขในตารางอีกครั้ง`); }
+      }
+      keys = map; lines = lines.slice(skip);
+    }
+    const mixed = map && map.includes('need') && map.includes('have') && !units.need !== !units.have;
+    lines.forEach((cells, n) => {
+      let ks = keys;
+      if (!map && cells.length === 1) {
         // บรรทัดเดียวจาก Word หรือ PDF เช่น "3.1 เป็นนิติบุคคล" ต้องมีจุดหรือวงเล็บจึงนับเป็นเลขข้อ
         const m = /^((?:ข้อ\s*)?[\d๐-๙]+(?:\.[\d๐-๙]+)+[.)]?|(?:ข้อ\s*)?[\d๐-๙]+[.)])\s+(.+)$/s.exec(cells[0]);
-        cells = m ? [m[1], m[2]] : ['', cells[0]];
+        ks = ['ref', 'text']; cells = m ? [m[1], m[2]] : ['', cells[0]];
       }
-      const r = {};
-      COLS[tab].forEach((k, i) => { r[k] = cells[i] ?? ''; });
-      if (tab !== 'scores') { r.mandatory = !optional(r.mandatory); r.status = ''; }
-      return r;
-    }).filter(r => r.text);
+      const o = Object.fromEntries(COLS[tab].map(k => [k, '']));
+      ks.forEach((k, i) => { if (k) o[k] = cells[i] ?? ''; });
+      const line = n + skip + 1, warn = (k, why) => warnings.push({ row: rows.length, key: k, msg: `แถว ${line}: ${why}` });
+      if (!o.text) { warnings.push({ row: -1, key: 'text', msg: `แถว ${line}: ไม่มีข้อความข้อกำหนด จึงไม่ถูกเพิ่ม` }); return; }
+      if (tab !== 'scores') {
+        if (!NO.test(o.mandatory) && !YES.test(o.mandatory)) warn('mandatory', `ช่องบังคับต้องเป็น ใช่ หรือ ไม่ แต่พบ "${o.mandatory}"`);
+        o.mandatory = !NO.test(o.mandatory); o.status = '';
+      }
+      for (const k of ['need', 'have', 'weight', 'score']) {
+        if (o[k] && num(o[k]) === null) warn(k, `ช่อง${HEAD[k]}ต้องเป็นตัวเลขล้วน แต่พบ "${o[k]}"`);
+      }
+      if (mixed && o.need && o.have) warn(units.need ? 'have' : 'need', `หัวคอลัมน์${units.need ? HEAD.have : HEAD.need}ไม่ระบุหน่วย แต่อีกคอลัมน์เป็นหน่วย${(units.need || units.have).name} ตรวจว่าเป็นหน่วยเดียวกัน`);
+      for (const k of Object.keys(units)) {
+        const v = num(o[k]);
+        if (v !== null) o[k] = round(v * units[k].by).toLocaleString('en-US');
+      }
+      rows.push(o);
+    });
+    return { rows, warnings, ignored, notes };
   }
 
   let seq = 0;
@@ -133,7 +196,7 @@
     const str = v => (v === null || v === undefined || typeof v === 'object' ? '' : String(v));
     const info = {};
     for (const k of ['name', 'agency', 'bidder', 'deadline', 'minTotal']) info[k] = str(d.info?.[k]);
-    const p = { info, sample: d.sample === true };
+    const p = { info, sample: d.sample === true, touched: d.touched === true };
     for (const t of TABS) {
       p[t] = d[t].filter(r => r && typeof r === 'object').map(r => {
         const o = { id: uid() };
@@ -159,6 +222,6 @@
     return '\uFEFF' + rows.map(r => r.map(q).join(',')).join('\r\n');
   }
 
-  const api = { QUAL, SCOPE, TABS, COLS, HEAD, num, qualStatus, scoring, evaluate, parseRows, normalize, toCSV, uid };
+  const api = { QUAL, SCOPE, TABS, COLS, HEAD, num, qualStatus, scoring, evaluate, parsePaste, normalize, toCSV, uid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TOR = api;
 })(globalThis);

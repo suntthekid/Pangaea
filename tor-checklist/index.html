@@ -13,24 +13,29 @@
     <div class="bar">
       <p class="brand">ตรวจความพร้อมก่อนยื่นตาม TOR</p>
       <div class="menu">
-        <button type="button" id="print">พิมพ์รายงาน</button>
-        <button type="button" id="csv">ส่งออก Excel (CSV)</button>
-        <button type="button" id="backup">บันทึกไฟล์สำรอง</button>
-        <button type="button" id="restore">เปิดไฟล์สำรอง</button>
+        <details id="files">
+          <summary>ไฟล์และรายงาน</summary>
+          <div>
+            <button type="button" id="print">พิมพ์รายงาน</button>
+            <button type="button" id="csv">ส่งออก Excel (CSV)</button>
+            <button type="button" id="backup">บันทึกไฟล์สำรอง</button>
+            <button type="button" id="restore">เปิดไฟล์สำรอง</button>
+          </div>
+        </details>
         <button type="button" id="blank">เริ่ม TOR ใหม่</button>
         <input type="file" id="file" accept=".json,application/json" hidden>
       </div>
     </div>
-    <p class="sample" id="sampleNote" hidden>ข้อมูลที่เห็นเป็นตัวอย่างสมมติสำหรับลองใช้ กด "เริ่ม TOR ใหม่" เมื่อพร้อมกรอกของจริง</p>
+    <p class="sample" id="sampleNote" hidden>ข้อมูลที่เห็นเป็นตัวอย่างสมมติสำหรับลองใช้ กด “เริ่ม TOR ใหม่” เมื่อพร้อมกรอกของจริง</p>
     <div class="verdict">
-      <div role="status">
-        <h1 id="vTitle"></h1>
-        <p id="vSub"></p>
+      <div>
+        <div role="status"><h1 id="vTitle"></h1><p id="vSub"></p></div>
+        <button type="button" id="next"></button>
       </div>
       <dl class="figs">
         <div class="lead"><dt>คะแนนที่คาดว่าจะได้</dt><dd id="fScore"></dd><dd class="note" id="fScoreNote"></dd></div>
         <div><dt>คุณสมบัติบังคับที่ผ่าน</dt><dd id="fQual"></dd></div>
-        <div><dt>ขอบเขตงานที่ตอบแล้ว</dt><dd id="fScope"></dd></div>
+        <div><dt>ขอบเขตงานที่ตอบแล้ว</dt><dd id="fScope"></dd><dd class="note">ตอบบางส่วนนับครึ่งข้อ</dd></div>
       </dl>
     </div>
   </div>
@@ -38,7 +43,7 @@
 
 <main class="wrap">
   <details class="info" id="infoBox">
-    <summary>ข้อมูลโครงการ: <span id="infoName"></span></summary>
+    <summary>ข้อมูลโครงการ: <span id="infoName"></span> <span id="due"></span> <span id="saved"></span></summary>
     <div class="fields">
       <label class="w2">ชื่อโครงการ<input data-info="name"></label>
       <label>หน่วยงานเจ้าของ TOR<input data-info="agency"></label>
@@ -61,12 +66,23 @@
 <dialog id="paste" aria-labelledby="pTitle">
   <form method="dialog">
     <h2 id="pTitle"></h2>
-    <p>คัดลอกตารางจาก Excel มาวางได้เลย เรียงคอลัมน์ตามนี้ หรือวางข้อความบรรทัดละข้อ</p>
+    <p>คัดลอกพร้อมหัวตารางมาได้เลย ระบบจะจับคู่คอลัมน์ให้ ถ้าไม่มีหัวตารางให้เรียงตามนี้ หรือวางข้อความบรรทัดละข้อ</p>
     <p class="cols" id="pCols"></p>
     <label>ข้อมูลที่จะวาง<textarea id="pText" rows="7"></textarea></label>
     <div id="pPreview" aria-live="polite"></div>
     <div class="acts">
       <button type="button" class="main" id="pAdd" disabled>เพิ่มรายการ</button>
+      <button value="cancel">ยกเลิก</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="confirm" aria-labelledby="cTitle">
+  <form method="dialog">
+    <h2 id="cTitle"></h2>
+    <p id="cText"></p>
+    <div class="acts">
+      <button value="save" class="main">บันทึกไฟล์สำรองแล้วไปต่อ</button>
+      <button value="go">ไปต่อโดยไม่บันทึก</button>
       <button value="cancel">ยกเลิก</button>
     </div>
   </form>

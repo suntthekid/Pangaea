@@ -33,7 +33,7 @@ const SAMPLE = {
 };
 const BLANK = { info: { minTotal: '' }, quals: [], scope: [], scores: [] };
 
-let state, tab = 'quals', saveFailed = false, undoState = null, toastTimer;
+let state, tab = 'quals', saveFailed = false, undo = null, toastTimer;
 try { state = TOR.normalize(JSON.parse(localStorage.getItem(STORE))); } catch { /* ข้อมูลเดิมอ่านไม่ได้ */ }
 state ||= TOR.normalize(SAMPLE);
 
@@ -45,7 +45,12 @@ function save() {
   }
 }
 const find = id => TOR.TABS.flatMap(t => state[t]).find(r => r.id === id);
-const inp = (r, k, label, extra = '') => `<label>${label}<input data-k="${k}" value="${esc(r[k])}" ${extra}></label>`;
+const inp = (r, k, label, extra = '') => `<label>${label}<input data-k="${k}" value="${esc(r[k])}" ${extra} ${badNum(r, k) ? 'aria-invalid="true"' : ''}></label>`;
+function badNum(r, k) {
+  if (!['need', 'have', 'weight', 'score'].includes(k) || !r[k].trim()) return false;
+  const n = TOR.num(r[k]);
+  return n === null || ((k === 'weight' || k === 'score') && (n < 0 || n > 100));
+}
 const statusOf = (t, r) => (t === 'quals' ? TOR.qualStatus(r) : r.status);
 
 function seg(t, r) {
@@ -53,7 +58,13 @@ function seg(t, r) {
   const opts = Object.entries(t === 'quals' ? TOR.QUAL : TOR.SCOPE);
   return `<fieldset class="seg" ${auto ? 'disabled' : ''}><legend>ผลตรวจ</legend>${opts.map(([v, l]) =>
     `<label><input type="radio" name="s-${r.id}" value="${v}" ${cur === v ? 'checked' : ''}><span class="s-${TONE[v]}">${l}</span></label>`).join('')}</fieldset>
-    ${auto ? '<p class="auto">ตัดสินจากตัวเลขให้อัตโนมัติ</p>' : ''}`;
+    ${autoNote(r, auto, cur)}`;
+}
+
+function autoNote(r, auto, cur) {
+  if (!auto) return '';
+  if (cur) return '<p class="auto">ตัดสินจากตัวเลขให้อัตโนมัติ</p>';
+  return `<p class="auto need">${badNum(r, 'need') || badNum(r, 'have') ? 'ใส่เป็นตัวเลขล้วน เช่น 5,000,000' : 'รอตัวเลขของเรา'}</p>`;
 }
 
 function item(t, r) {
@@ -115,11 +126,25 @@ function scoreText(s) {
   return [fmt(s.total), s.min === null ? 'จาก 100 ยังไม่ได้ตั้งเกณฑ์ผ่าน' : `จาก 100 เกณฑ์ผ่าน ${fmt(s.min)}`];
 }
 
+const DAY = 86400000;
+function dueText() {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(state.info.deadline); if (!m) return '';
+  const d = new Date(+m[1], m[2] - 1, +m[3]), t = new Date();
+  const left = Math.round((d - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / DAY);
+  const when = left > 0 ? `เหลือ ${left} วัน` : left === 0 ? 'วันนี้' : 'เลยวันยื่นแล้ว';
+  return `ยื่น ${d.toLocaleDateString('th-TH', { dateStyle: 'medium' })} ${when}`;
+}
+
 function refresh() {
   const e = TOR.evaluate(state), [title, sub] = verdictText(e), [sc, scn] = scoreText(e.score);
   // ตั้งค่าเฉพาะเมื่อเปลี่ยน เพื่อไม่ให้โปรแกรมอ่านหน้าจออ่านซ้ำทุกครั้งที่พิมพ์
   const set = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
-  set('vTitle', title); set('vSub', sub); set('fScore', sc); set('fScoreNote', scn);
+  set('vTitle', title); set('vSub', sub); set('fScore', sc);
+  document.querySelector('.verdict').dataset.verdict = e.verdict;
+  $('fScore').classList.toggle('na', !e.score.complete);
+  const open = e.count.block + e.count.fix + e.count.todo;
+  $('next').hidden = !open; set('next', `ดูสิ่งที่ต้องทำ ${open} เรื่อง`); set('due', dueText());
+  set('fScoreNote', scn);
   set('fQual', `${e.quals.pass} จาก ${e.quals.total} ข้อ`);
   set('fScope', e.scopePct === null ? 'ยังไม่มีรายการ' : `${e.scopePct}%`);
   set('infoName', state.info.name || 'ยังไม่ได้ตั้งชื่อ');
@@ -127,16 +152,19 @@ function refresh() {
   for (const b of document.querySelectorAll('[data-tab]')) {
     const t = b.dataset.tab, on = t === tab;
     b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
-    b.querySelector('span').textContent = t === 'issues' ? e.count.block + e.count.fix + e.count.todo : state[t].length;
+    b.querySelector('span').textContent = t === 'issues' ? open : state[t].length;
   }
   if (tab === 'scores' && $('sum')) {
     for (const el of document.querySelectorAll('.item.score')) {
       const r = find(el.dataset.id), w = TOR.num(r.weight), x = TOR.num(r.score);
-      el.querySelector('.got').innerHTML = `<small>ได้คะแนน</small>${w === null || x === null ? 'รอข้อมูล' : fmt(w * x / 100)}`;
+      const bad = badNum(r, 'weight') || badNum(r, 'score'), got = el.querySelector('.got');
+      got.classList.toggle('need', bad);
+      got.innerHTML = bad ? 'ใส่ตัวเลข 0 ถึง 100' : `<small>ได้คะแนน</small>${w === null || x === null ? 'รอข้อมูล' : fmt(w * x / 100)}`;
     }
     $('sum').innerHTML = `<span>น้ำหนักรวม ${fmt(e.score.weight)} จาก 100</span><span>คะแนนรวม ${sc}</span>`;
   }
   save();
+  set('saved', saveFailed ? 'บันทึกในเครื่องไม่ได้' : 'บันทึกในเครื่องแล้ว');
 }
 function renderAll() {
   for (const i of document.querySelectorAll('[data-info]')) i.value = state.info[i.dataset.info];
@@ -150,32 +178,65 @@ function go(t, id) {
   el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600);
   el.querySelector('textarea').focus({ preventScroll: true });
 }
-function toast(msg, prev = null) {
-  undoState = prev;
+// once = เลิกทำได้จนกว่าจะแก้ข้อมูลครั้งถัดไป เพราะการย้อนกลับจะแทนที่ข้อมูลทั้งชุด
+function toast(msg, fn = null, once = false, ids = null) {
+  undo = fn && { fn, once, ids };
   $('toast').querySelector('span').textContent = msg;
-  $('toast').querySelector('button').hidden = !prev;
+  $('toast').querySelector('button').hidden = !fn;
   $('toast').hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 8000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; undo = null; }, 8000);
 }
-const snapshot = () => structuredClone(state);
+function touch(id) {
+  state.touched = true;
+  if (undo?.once || undo?.ids?.has(id)) { undo = null; $('toast').hidden = true; }
+}
+function replaceState(next, msg) {
+  const prev = state; state = next; renderAll();
+  toast(msg, () => { state = prev; renderAll(); }, true);
+}
+// ถามก่อนแทนที่งานที่กรอกไว้ ข้อมูลตัวอย่างที่ยังไม่ได้แก้ไม่ต้องถาม
+function guard(title, next) {
+  const has = TOR.TABS.some(t => state[t].length) || state.info.name;
+  if (!has || (state.sample && !state.touched)) return next();
+  const d = $('confirm');
+  $('cTitle').textContent = title;
+  $('cText').textContent = `ข้อมูลของ “${state.info.name || 'TOR ที่ยังไม่ได้ตั้งชื่อ'}” ในเครื่องนี้จะถูกแทนที่`;
+  d.returnValue = '';
+  d.addEventListener('close', () => {
+    if (d.returnValue === 'save') backup();
+    if (d.returnValue === 'save' || d.returnValue === 'go') next();
+  }, { once: true });
+  d.showModal();
+}
 
 $('toast').querySelector('button').addEventListener('click', () => {
-  if (undoState) { state = undoState; undoState = null; renderAll(); }
-  $('toast').hidden = true;
+  const u = undo; undo = null; $('toast').hidden = true; u?.fn();
 });
+$('next').addEventListener('click', () => { go('issues'); document.querySelector('.tabs').scrollIntoView(); });
+const wide = matchMedia('(min-width:821px)');
+const fitMenu = () => { $('files').open = wide.matches; };
+wide.addEventListener('change', fitMenu); fitMenu();
+// จอแคบเมนูลอยทับหน้า จึงปิดเมื่อเลือกแล้ว กดที่อื่น หรือกด Esc
+document.addEventListener('click', e => { if (!wide.matches && !e.target.closest('#files summary')) $('files').open = false; });
+$('files').addEventListener('focusout', e => { if (!wide.matches && e.relatedTarget && !$('files').contains(e.relatedTarget)) $('files').open = false; });
+$('files').querySelector('div').addEventListener('click', () => { if (!wide.matches) $('files').querySelector('summary').focus(); });
+$('files').addEventListener('keydown', e => { if (e.key === 'Escape' && !wide.matches) { $('files').open = false; $('files').querySelector('summary').focus(); } });
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
 document.querySelector('.tabs').addEventListener('keydown', e => {
   const all = ['quals', 'scope', 'scores', 'issues'], d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (d) { e.preventDefault(); go(all[(all.indexOf(tab) + d + 4) % 4]); }
 });
-$('infoBox').addEventListener('input', e => { state.info[e.target.dataset.info] = e.target.value; refresh(); });
+$('infoBox').addEventListener('input', e => { touch(); state.info[e.target.dataset.info] = e.target.value; refresh(); });
 
 $('panel').addEventListener('input', e => {
   const el = e.target.closest('[data-id]'); if (!el) return;
   const r = find(el.dataset.id), k = e.target.dataset.k;
+  touch(r.id);
   if (e.target.type === 'radio') r.status = e.target.value;
   else if (k === 'mandatory') r.mandatory = e.target.checked;
   else if (k) r[k] = e.target.value;
+  if (k && k !== 'mandatory') e.target.toggleAttribute('aria-invalid', false);
+  if (badNum(r, k)) e.target.setAttribute('aria-invalid', 'true');
   if (tab !== 'scores') {
     if (k === 'need' || k === 'have') el.querySelector('.segbox').innerHTML = seg(tab, r);
     el.className = `item is-${TONE[statusOf(tab, r)] || 'new'}`;
@@ -189,12 +250,13 @@ $('panel').addEventListener('click', e => {
   if ('add' in b.dataset) {
     const r = Object.fromEntries(TOR.COLS[tab].map(k => [k, '']));
     Object.assign(r, { id: TOR.uid() }, tab === 'scores' ? {} : { mandatory: true, status: '' });
-    state[tab].push(r); return go(tab, r.id);
+    touch(); state[tab].push(r); return go(tab, r.id);
   }
   if ('del' in b.dataset) {
-    const prev = snapshot(), id = b.closest('[data-id]').dataset.id;
-    state[tab] = state[tab].filter(r => r.id !== id);
-    go(tab); toast('ลบรายการแล้ว', prev);
+    const t = tab, id = b.closest('[data-id]').dataset.id, at = state[t].findIndex(r => r.id === id);
+    touch();
+    const [row] = state[t].splice(at, 1);
+    go(t); toast('ลบรายการแล้ว', () => { state[t].splice(at, 0, row); go(t, row.id); });
   }
 });
 
@@ -205,18 +267,28 @@ function openPaste() {
   $('pText').value = ''; preview(); $('paste').showModal(); $('pText').focus();
 }
 function preview() {
-  pasted = TOR.parseRows(tab, $('pText').value);
+  const p = TOR.parsePaste(tab, $('pText').value), cols = TOR.COLS[tab];
+  pasted = p.rows;
   $('pAdd').disabled = !pasted.length;
-  $('pAdd').textContent = pasted.length ? `เพิ่ม ${pasted.length} รายการ` : 'เพิ่มรายการ';
-  $('pPreview').innerHTML = pasted.length
-    ? `<b>อ่านได้ ${pasted.length} รายการ</b><ul>${pasted.slice(0, 5).map(r => `<li>${r.ref ? `ข้อ ${esc(r.ref)}: ` : ''}${esc(r.text)}${r.mandatory === false ? ' (ไม่บังคับ)' : ''}</li>`).join('')}</ul>${pasted.length > 5 ? `และอีก ${pasted.length - 5} รายการ` : ''}`
-    : $('pText').value.trim() ? 'อ่านรายการไม่ได้ ตรวจว่าคอลัมน์ที่สองเป็นข้อความข้อกำหนด' : '';
+  $('pAdd').textContent = !pasted.length ? 'เพิ่มรายการ' : p.warnings.length ? `เพิ่ม ${pasted.length} รายการ แล้วแก้ภายหลัง` : `เพิ่ม ${pasted.length} รายการ`;
+  // แสดงแถวที่มีจุดเตือนก่อน เพื่อไม่ให้ตกหล่นเมื่อวางหลายสิบแถว
+  const flagged = new Set(p.warnings.map(w => `${w.row}:${w.key}`)), hot = new Set(p.warnings.map(w => w.row));
+  const show = pasted.map((r, i) => [r, i]).sort((a, b) => hot.has(b[1]) - hot.has(a[1])).slice(0, 6);
+  const cell = (r, k) => (k === 'mandatory' ? (r[k] ? 'ใช่' : 'ไม่') : r[k]);
+  $('pPreview').innerHTML = [
+    p.warnings.length ? `<div class="warns"><b>ตรวจ ${p.warnings.length} จุดก่อนเพิ่ม</b><ul>${p.warnings.slice(0, 5).map(w => `<li>${esc(w.msg)}</li>`).join('')}</ul>${p.warnings.length > 5 ? `และอีก ${p.warnings.length - 5} จุด` : ''}</div>` : '',
+    ...p.notes.map(n => `<p><b>${esc(n)}</b></p>`),
+    p.ignored.length ? `<p>คอลัมน์ที่ไม่ได้นำเข้า: ${esc(p.ignored.join(', '))}</p>` : '',
+    pasted.length ? `<b>อ่านได้ ${pasted.length} รายการ</b><table><thead><tr>${cols.map(k => `<th>${TOR.HEAD[k]}</th>`).join('')}</tr></thead><tbody>${show.map(([r, i]) => `<tr>${cols.map(k => `<td${flagged.has(`${i}:${k}`) ? ' class="w"' : ''}>${esc(cell(r, k))}</td>`).join('')}</tr>`).join('')}</tbody></table>${pasted.length > show.length ? `และอีก ${pasted.length - show.length} รายการ` : ''}`
+      : $('pText').value.trim() ? 'ยังอ่านรายการไม่ได้ ต้องมีคอลัมน์ข้อความข้อกำหนด' : '',
+  ].join('');
 }
 $('pText').addEventListener('input', preview);
 $('pAdd').addEventListener('click', () => {
-  const prev = snapshot(), n = pasted.length;
-  state[tab].push(...pasted.map(r => ({ ...r, id: TOR.uid() })));
-  $('paste').close(); go(tab); toast(`เพิ่มแล้ว ${n} รายการ`, prev);
+  const t = tab, add = pasted.map(r => ({ ...r, id: TOR.uid() })), ids = new Set(add.map(r => r.id));
+  touch(); state[t].push(...add);
+  $('paste').close(); go(t);
+  toast(`เพิ่มแล้ว ${add.length} รายการ`, () => { state[t] = state[t].filter(r => !ids.has(r.id)); go(t); }, false, ids);
 });
 
 function download(name, data, type) {
@@ -226,20 +298,23 @@ function download(name, data, type) {
 }
 const fileName = ext => `${(state.info.name || 'tor-checklist').replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 60)}.${ext}`;
 $('csv').addEventListener('click', () => download(fileName('csv'), TOR.toCSV(state), 'text/csv;charset=utf-8'));
-$('backup').addEventListener('click', () => download(fileName('json'), JSON.stringify(state, null, 2), 'application/json'));
+function backup() {
+  download(fileName('json'), JSON.stringify(state, null, 2), 'application/json');
+  toast('ส่งไฟล์สำรองไปที่โฟลเดอร์ดาวน์โหลดแล้ว');
+}
+$('backup').addEventListener('click', backup);
 $('restore').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', async () => {
   const f = $('file').files[0]; $('file').value = ''; if (!f) return;
   let next = null;
   try { next = TOR.normalize(JSON.parse(await f.text())); } catch { /* แจ้งด้านล่าง */ }
   if (!next) return toast('เปิดไฟล์นี้ไม่ได้ ต้องเป็นไฟล์ .json ที่บันทึกจากหน้านี้');
-  const prev = snapshot(); state = next; renderAll(); toast('เปิดไฟล์สำรองแล้ว', prev);
+  guard('เปิดไฟล์สำรองทับงานปัจจุบัน', () => replaceState(next, 'เปิดไฟล์สำรองแล้ว'));
 });
-$('blank').addEventListener('click', () => {
-  const prev = snapshot(); state = TOR.normalize(BLANK); tab = 'quals';
-  renderAll(); $('infoBox').open = true; document.querySelector('[data-info=name]').focus();
-  toast('เริ่ม TOR ใหม่แล้ว', prev);
-});
+$('blank').addEventListener('click', () => guard('เริ่ม TOR ใหม่', () => {
+  tab = 'quals'; replaceState(TOR.normalize(BLANK), 'เริ่ม TOR ใหม่แล้ว');
+  $('infoBox').open = true; document.querySelector('[data-info=name]').focus();
+}));
 
 // รายงานสำหรับพิมพ์ สร้างใหม่ทุกครั้งเพื่อให้ตรงกับข้อมูลล่าสุด
 function buildReport() {
