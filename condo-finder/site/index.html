@@ -53,10 +53,12 @@ h3{font-size:18px;margin:0;line-height:1.35}h3 a{color:inherit;text-decoration-c
 .save{width:48px;height:48px;border:0;background:none;cursor:pointer;border-radius:50%}.save:hover{background:var(--soft)}
 .save svg{width:24px;fill:none;stroke:var(--key);stroke-width:2;display:block;margin:auto}.save[aria-pressed=true] svg{fill:var(--sun);stroke:light-dark(#8a6400,var(--sun))}
 #more,#reset{min-height:48px;border-radius:8px;border:0;background:var(--band);color:#fff;font-weight:600;padding:0 24px;cursor:pointer}
+#go{justify-self:start;min-width:220px;min-height:52px;border:0;border-radius:8px;background:var(--sun);color:#10302a;font-size:18px;font-weight:700;padding:0 28px;cursor:pointer}#go:hover{filter:brightness(.94)}
+#count{scroll-margin-top:20px}
 #more{display:block;margin:24px auto}#empty{text-align:center;padding:56px 0}
 [hidden]{display:none!important}
 footer{background:var(--band);color:#e4f3ee;margin-top:40px;padding-block:28px;font-size:15px}footer h2{color:#fff;font-size:19px}footer p{max-width:75ch;margin:8px 0 0}footer a{color:#fff}
-@media(max-width:640px){
+@media(max-width:640px){#go{width:100%}
 #list li{grid-template-columns:62px minmax(0,1fr) 44px;gap:4px 12px;align-items:start}.go b{font-size:27px}
 .price{grid-column:2;grid-row:2;text-align:left}.price b{display:inline;margin-right:8px}.save{grid-column:3;grid-row:1;width:44px;height:44px}legend{float:none;width:100%}}
 </style>
@@ -67,7 +69,7 @@ footer{background:var(--band);color:#e4f3ee;margin-top:40px;padding-block:28px;f
 <p id="status" role="status">กำลังโหลดประกาศ</p>
 <ul id="line" aria-label="กรองตามสถานี เรียงตามเวลาไป ม.เกษตร"></ul>
 </div></header>
-<section id="filters" aria-label="ตัวกรอง"><div class="wrap">
+<form id="filters" role="search" aria-label="ค้นหาห้อง" novalidate><div class="wrap">
 <fieldset id="areas"><legend>ย่าน</legend></fieldset>
 <fieldset id="types"><legend>แบบห้อง</legend></fieldset>
 <p class="note">ต้นทางบอกแค่จำนวนห้องนอน ไม่บอกว่ามีห้องนั่งเล่นแยก ถ้าต้องการห้องนั่งเล่นเป็นสัดส่วน ลองเริ่มที่ 32 ตร.ม. แล้วเช็กผังห้องในประกาศ</p>
@@ -78,9 +80,10 @@ footer{background:var(--band);color:#e4f3ee;margin-top:40px;padding-block:28px;f
 <label>ห่างสถานีไม่เกิน<select id="km"><option value="">ไม่จำกัด</option><option value=".3">300 ม.</option><option value=".5">500 ม.</option><option value="1">1 กม.</option></select></label>
 <label>ชื่อโครงการ<input id="q" type="search" placeholder="เช่น ไลฟ์ ลาดพร้าว"></label>
 </div>
-</div></section>
+<button id="go" type="submit">ค้นหา</button>
+</div></form>
 <main class="wrap">
-<div class="bar"><h2 id="count"></h2>
+<div class="bar"><h2 id="count" tabindex="-1"></h2>
 <button class="chip" id="fresh" aria-pressed="false">ลงใหม่ใน 3 วัน</button>
 <button class="chip" id="cut" aria-pressed="false">ลดราคา</button>
 <button class="chip" id="saved" aria-pressed="false">ที่บันทึกไว้</button>
@@ -145,19 +148,22 @@ function draw(){
   for(const k of ['fresh','cut','saved']) $(k).setAttribute('aria-pressed',S[k]);
   $('saved').textContent=`ที่บันทึกไว้ (${liked.length})`;
   $('count').textContent=`พบ ${baht(found.length)} ห้อง`;
+  $('go').textContent=`ค้นหา (${baht(found.length)} ห้อง)`;
   $('list').innerHTML=found.slice(0,shown).map(row).join('');
   $('empty').hidden=!!found.length||!D.rooms.length; $('more').hidden=found.length<=shown;
   $('more').textContent=`แสดงเพิ่มอีก ${Math.min(PAGE,found.length-shown)} ห้อง`;
 }
 const change=()=>{shown=PAGE;store();draw()};
 const flip=(list,v)=>list.includes(v)?list.filter(x=>x!==v):[...list,v];
-const chips=(id,items)=>$(id).insertAdjacentHTML('beforeend',items.map(([v,n])=>`<button class="chip" data-set="${id}" value="${esc(v)}">${esc(n)}</button>`).join(''));
+const chips=(id,items)=>$(id).insertAdjacentHTML('beforeend',items.map(([v,n])=>`<button type="button" class="chip" data-set="${id}" value="${esc(v)}">${esc(n)}</button>`).join(''));
 const FIELDS=['min','max','sqm','km','q','sort'], fill=()=>FIELDS.forEach(k=>$(k).value=S[k]);
 FIELDS.forEach(k=>$(k).addEventListener('input',e=>{S[k]=e.target.value;change()}));
 ['fresh','cut','saved'].forEach(k=>$(k).onclick=()=>{S[k]=!S[k];change()});
 $('line').onclick=e=>{const b=e.target.closest('button');if(b){S.stations=flip(S.stations,b.dataset.stop);change()}};
 $('filters').onclick=e=>{const b=e.target.closest('[data-set]');if(b){S[b.dataset.set]=flip(S[b.dataset.set],b.value);change()}};
 $('list').onclick=e=>{const b=e.target.closest('.save');if(!b)return;const id=+b.dataset.id;liked=flip(liked,id);store();if(S.saved)draw();else{b.setAttribute('aria-pressed',liked.includes(id));$('saved').textContent=`ที่บันทึกไว้ (${liked.length})`}};
+$('filters').onsubmit=e=>{e.preventDefault();change();
+  $('count').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});$('count').focus({preventScroll:true})};
 $('more').onclick=()=>{shown+=PAGE;draw()};
 $('reset').onclick=()=>{S={...START,types:[]};fill();change()};
 chips('types',TYPES);fill();
