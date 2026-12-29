@@ -1,5 +1,6 @@
 {
-  const KEY = 'quest-duel-v1', SEATS = ['red', 'blue'], TH = { red: 'แดง', blue: 'น้ำเงิน' }, COL = { red: RED, blue: BLUE }, PASS = 500, OPEN = 5;
+  let KEY = 'quest-duel-v1', ROOM = '', choosing = false;
+  const SEATS = ['red', 'blue'], TH = { red: 'แดง', blue: 'น้ำเงิน' }, COL = { red: RED, blue: BLUE }, PASS = 500, OPEN = 5;
   const ITEMS = { clock: ['นาฬิกาเผื่อเวลา', 30, 'เวลาเพิ่ม 25% เหมาะกับปริศนาและเกมยิง'], star: ['ดาวนำโชค', 45, 'คะแนนรอบนั้นเพิ่ม 10%'], prank: ['โคลนป่วน', 40, 'ส่งโคลนไปบังจอรอบถัดไปของอีกฝ่าย'] };
   const RANK = ['มือใหม่หัดเล่น', 'นักสู้ข้างบ้าน', 'ขาประจำงานวัด', 'ตัวตึงประจำซอย', 'มือวางอันดับหนึ่ง', 'ยอดฝีมือ', 'เซียนร้อยด่าน', 'ตำนานหมู่บ้าน'];
   const other = s => s === 'red' ? 'blue' : 'red', esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), int = (v, m = 1e6) => Math.max(0, Math.min(m, Math.floor(Number(v) || 0)));
@@ -39,7 +40,8 @@
   };
   const flush = async () => {
     if (writing || !dirty || !db) return; writing = true; dirty = false; const s = seat;
-    try { await db.doc('players/' + s).set(structuredClone(P[s])); if (!dirty) { pend = false; store.set({ pend: false }); } denied = false; note(''); }
+    try { if (ROOM) { const v = norm(await db.latest('players/' + s)); if (v && P[s]) P[s] = join(P[s], v); } // เผื่อคนเดียวกันเล่นอีกเครื่อง
+      if (P[s]) await db.doc('players/' + s).set(structuredClone(P[s])); if (!dirty) { pend = false; store.set({ pend: false }); } denied = false; note(''); }
     catch (e) { if (e?.code === 'invalid_argument') { denied = true; note('บันทึกขึ้นเกมร่วมไม่ได้ ผลเก็บอยู่ในเครื่องนี้ กดรูปตัวละครมุมขวาบนเพื่อคัดลอกรหัสผลส่งให้อีกฝ่าย หรือให้เจ้าของเกมเชิญคุณเป็น Editor'); } else { dirty = true; note('ยังส่งผลขึ้นเกมร่วมไม่ได้ กำลังลองใหม่'); setTimeout(flush, 5000 + Math.random() * 3000); } }
     writing = false; if (dirty && !denied) setTimeout(flush, 400);
   };
@@ -48,7 +50,7 @@
   const rows = v => (Array.isArray(v) ? v : []).filter(x => x && LV[x.n - 1]).map(x => ({ n: int(x.n, 100), s: int(x.s, 1000), t: int(x.t, 1e15) }));
   const both = (a, b) => [...new Map([...a, ...b].map(x => [x.t + '-' + x.n, x])).values()].sort((x, y) => y.t - x.t).slice(0, 300);
   const season = d => d && { at: int(d.at, 1e15), red: String(d.red || '').slice(0, 16), blue: String(d.blue || '').slice(0, 16), w: [0, 1, 2].map(i => int(d.w?.[i], 100)) };
-  const flushH = async () => { if (hBusy || !hDirty) return; hBusy = true; hDirty = false; const s = seat; try { if (s) await db.doc('history/' + s).set({ rounds: H[s].map(x => ({ ...x })) }); } catch { } hBusy = false; if (hDirty) setTimeout(flushH, 400); };
+  const flushH = async () => { if (hBusy || !hDirty) return; hBusy = true; hDirty = false; const s = seat; try { if (ROOM && s) H[s] = both(rows((await db.latest('history/' + s))?.rounds), H[s]); if (s && seat === s) await db.doc('history/' + s).set({ rounds: H[s].map(x => ({ ...x })) }); } catch { } hBusy = false; if (hDirty) setTimeout(flushH, 400); };
   const log = (n, s) => { H[seat] = both([{ n, s, t: Date.now() }], H[seat]); if (mode === 'local') store.set({ H }); else if (!denied) { hDirty = true; flushH(); } };
   const archive = async () => { // เก็บผลก่อนล้าง พร้อมข้อมูลเต็มเผื่อต้องกู้คืน
     if (!SEATS.some(s => Object.keys(P[s]?.res || {}).length)) return; const c = tally(), d = { at: Date.now(), red: P.red?.name || '', blue: P.blue?.name || '', w: [c.red, c.blue, c.green], full: { red: P.red ? structuredClone(P.red) : null, blue: P.blue ? structuredClone(P.blue) : null } };
@@ -62,6 +64,27 @@
       <h3>รอบล่าสุด</h3>${all.length ? `<ul class="hist">${all.map(x => `<li><b class="${x.seat}">${x.s}</b><span>${esc(who(x.seat))} ด่าน ${x.n} ${LV[x.n - 1][0]}<small>${when(x.t)}</small></span></li>`).join('')}</ul>` : '<p>เล่นจบด่านแรกแล้วจะเริ่มบันทึกที่นี่</p>'}
       <h3>แมตช์ที่ผ่านมา</h3>${past.length ? `<ul class="hist">${past.map(m => `<li><span>${esc(m.red || 'ฝ่ายแดง')} ${m.w[0]} ต่อ ${m.w[1]} ${esc(m.blue || 'ฝ่ายน้ำเงิน')}<small>${when(m.at)} ร่วมมือสำเร็จ ${m.w[2]} ด่าน</small></span></li>`).join('')}</ul>` : '<p>เมื่อเริ่มเกมใหม่ ผลของแมตช์นี้จะถูกเก็บไว้ที่นี่</p>'}`);
   };
+  // ---------- ห้องบน Supabase (เฉพาะตอนเปิดเป็นเว็บ) ----------
+  const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
+  const roomIn = t => /#room=([0-9a-f]{24})(?![0-9a-f])/.exec(t)?.[1] || '', roomUrl = () => location.origin + location.pathname + '#room=' + ROOM;
+  const recent = () => { const v = ls.get('quest-duel-rooms', []); return Array.isArray(v) ? v.filter(x => /^[0-9a-f]{24}$/.test(x?.id)) : []; };
+  const gate = msg => {
+    const L = recent(); if (mode === 'wait') { choosing = true; render(); }
+    show(`<h2>แข่งกันสองคน คนละเครื่อง</h2><p>สร้างห้อง แล้วส่งลิงก์ให้อีกคน ไม่ต้องสมัครสมาชิก</p><button type="button" class="cta wide" id="mkroom">สร้างห้องใหม่</button><p class="err" id="err" role="alert">${esc(msg || '')}</p>
+      ${L.length ? `<h3>ห้องที่เคยเล่น</h3><div class="rooms">${L.map(x => `<button type="button" data-room="${x.id}">${esc(x.names || 'ห้องที่ยังไม่มีคนเล่น')}</button>`).join('')}</div>` : ''}
+      <h3>ได้ลิงก์ห้องมาแล้ว</h3><form id="enter"><label for="rl">วางลิงก์ที่อีกคนส่งมา</label><div class="row"><input id="rl" autocomplete="off"><button type="submit">เข้าห้อง</button></div></form>
+      <h3>มีเครื่องเดียว</h3><div class="row"><button type="button" id="solo">เล่นสลับกันในเครื่องนี้</button></div>`);
+  };
+  const enter = id => { ls.set('quest-duel-last', id); history.replaceState(null, '', location.pathname + (id && id !== 'local' ? '#room=' + id : '')); location.reload(); };
+  const goRoom = id => {
+    ROOM = id; KEY = 'quest-duel-v1-' + id; ls.set('quest-duel-last', id); history.replaceState(null, '', '#room=' + id); let lost = false;
+    const d = Cloud.open(id, st => {
+      if (st === 'gone') { ls.set('quest-duel-rooms', recent().filter(x => x.id !== id)); ls.set('quest-duel-last', ''); history.replaceState(null, '', location.pathname); ROOM = ''; mode = 'wait'; seat = null; P = { red: null, blue: null }; return gate('ไม่พบห้องนี้ ตรวจว่าคัดลอกลิงก์มาครบ หรือสร้างห้องใหม่'); }
+      if (st === 'lost') { lost = true; if (!pend) note('ติดต่อห้องไม่ได้ กำลังลองใหม่ เล่นต่อได้ ผลจะส่งให้เมื่อกลับมาเชื่อมต่อ'); } else if (lost) { lost = false; if (!pend) note(''); }
+    });
+    goOnline(d); d.start();
+  };
+  const remember = () => { const names = SEATS.map(s => P[s]?.name).filter(Boolean).join(' กับ '), L = recent(); if (L[0]?.id !== ROOM || L[0].names !== names) ls.set('quest-duel-rooms', [{ id: ROOM, names }, ...L.filter(x => x.id !== ROOM)].slice(0, 6)); };
   const note = s => { const e = $('#note'); e.textContent = s; e.hidden = !s; };
   const goLocal = () => { mode = 'local'; const s = store.get(); P.red = norm(s.red); P.blue = norm(s.blue); SEATS.forEach(k => { H[k] = rows(s.H?.[k]); }); past = (s.past || []).map(season).filter(Boolean); seat = SEATS.includes(s.seat) && P[s.seat] ? s.seat : null; note(''); render(); if (!seat && !location.hash.startsWith('#r=')) lobby(); fromHash(); };
   const goOnline = d => {
@@ -72,7 +95,7 @@
       if (!snap.exists && snap.metadata.fromCache) return; const first = !loaded[s]; let v = snap.exists ? norm(snap.data()) : null; if (first && mine && saved.mineSeat === s) { v = join(v, mine); }
       const own = s === seat; if (own && (pend || writing || dirty) && P[s]) v = join(v, P[s]); P[s] = v; loaded[s] = true;
       if (loaded.red && loaded.blue && !snap.metadata.fromCache) { clearTimeout(timer); if (late) { late = false; note(''); } }
-      if (loaded.red && loaded.blue && !seat) { if (SEATS.includes(saved.seat) && P[saved.seat]) { seat = saved.seat; if (mine) { dirty = true; flush(); } } else if (!$('#dlg').open) lobby(); } else if (own && !v) { seat = null; lobby(); }
+      if (loaded.red && loaded.blue && !seat) { if (SEATS.includes(saved.seat) && P[saved.seat]) { seat = saved.seat; if (mine) { dirty = true; flush(); } } else if (!$('#dlg').open) lobby(); else if (ROOM && $('#dbody .seats')) lobby(); } else if (own && !v) { seat = null; lobby(); }
       render();
     }, () => { note('การเชื่อมต่อหลุด โหลดหน้านี้ใหม่เพื่อเล่นต่อกับอีกฝ่าย'); }));
   };
@@ -88,13 +111,13 @@
     SEATS.forEach(s => { const e = $('#side-' + s), x = P[s] && xp(s); e.innerHTML = `<h2>${esc(who(s))}${s === seat ? ' <small>คุณ</small>' : ''}</h2><b class="n">${c[s]}</b><span>ด่านที่ชนะ</span><p>${x ? `เลเวล ${x.lv} ${RANK[Math.min(RANK.length - 1, Math.floor((x.lv - 1) / 1.4))]}` : 'ยังไม่มีคนเล่นฝั่งนี้'}</p>`; });
     $('#green b').textContent = `${c.green}/20`;
     const d = c.red - c.blue, l = d > 0 ? 'red' : 'blue'; let st = !P.red || !P.blue ? 'ชวนอีกคนเข้ามา แล้วเล่นคนละเวลาได้เลย ไม่ต้องออนไลน์พร้อมกัน' : d === 0 ? 'เชือกยังอยู่ตรงกลาง เล่นด่านเดียวกันให้ได้คะแนนมากกว่าเพื่อดึงเชือก' : `${who(l)} ดึงเชือกนำอยู่ ${Math.abs(d)} ด่าน`;
-    if (c.both === 80 && c.green === 20) st = d ? `จบครบ 100 ด่าน ${who(l)} เป็นแชมป์` : 'จบครบ 100 ด่าน เสมอกัน เล่นซ้ำเพื่อแย่งด่านคืนได้'; $('#status').textContent = mode === 'wait' ? 'กำลังเปิดเกม' : st;
+    if (c.both === 80 && c.green === 20) st = d ? `จบครบ 100 ด่าน ${who(l)} เป็นแชมป์` : 'จบครบ 100 ด่าน เสมอกัน เล่นซ้ำเพื่อแย่งด่านคืนได้'; $('#status').textContent = choosing ? 'สร้างห้องแล้วส่งลิงก์ให้อีกคน เล่นคนละเวลาได้' : mode === 'wait' ? 'กำลังเปิดเกม' : st;
     $('#me').innerHTML = seat ? `${avatar(P[seat], COL[seat], 34)}<span>${esc(P[seat].name)}</span>` : 'เลือกฝ่าย'; $('#coin').innerHTML = svg('coin', 26) + (seat ? coins(seat) : 0); $('#swap').hidden = WEB || mode !== 'local' || !seat;
-    todo(); zones();
+    if (ROOM && loaded.red && loaded.blue) remember(); todo(); zones();
   };
   const go = n => `<button type="button" data-n="${n}"`;
   const todo = () => {
-    const e = $('#todo'); if (!seat) { e.innerHTML = `<button class="cta" id="pick" type="button" ${mode === 'wait' && !late ? 'disabled' : ''}>เลือกฝ่ายแล้วเริ่มเล่น</button>${mode === 'wait' && late || mode === 'online' && late ? '<button type="button" id="solo">เล่นสองคนในเครื่องนี้แทน</button>' : ''}`; return; }
+    const e = $('#todo'); if (!seat) { e.innerHTML = `<button class="cta" id="pick" type="button" ${mode === 'wait' && !late && !choosing ? 'disabled' : ''}>${choosing ? 'สร้างหรือเข้าห้อง' : 'เลือกฝ่ายแล้วเริ่มเล่น'}</button>${mode === 'wait' && late || mode === 'online' && late ? '<button type="button" id="solo">เล่นสองคนในเครื่องนี้แทน</button>' : ''}`; return; }
     const o = other(seat), L = []; let next = 0;
     for (let n = 1; n <= 100; n++) {
       if (!openZone(Math.floor((n - 1) / 10))) break; const s = state(n), m = best(seat, n), y = best(o, n); if (!next && !passed(seat, n)) next = n; if (L.length > 5) continue;
@@ -102,7 +125,7 @@
     }
     e.innerHTML = (next ? `${go(next)} class="cta">${best(seat, next) == null ? 'เล่น' : 'แก้มือ'}ด่าน ${next} ${LV[next - 1][0]}</button>` : '') + '<button type="button" class="rnd">สุ่มด่านให้หน่อย</button><button type="button" class="book">สมุดสถิติ</button>' + L.slice(0, 4).map(([n, k, s]) => `${go(n)} class="job ${k}"><b>${n}</b><span>${LV[n - 1][0]}<small>${s}</small></span></button>`).join('') + sendBtn();
   };
-  const sendBtn = () => WEB && mode === 'local' && seat ? `<button type="button" id="send" class="send">${P[other(seat)] ? 'ส่งลิงก์ผลให้ ' + esc(who(other(seat))) : 'ส่งลิงก์ชวนเพื่อนมาแข่ง'}</button>` : '';
+  const sendBtn = () => ROOM ? (seat && !P[other(seat)] ? '<button type="button" id="send" class="send">ส่งลิงก์ห้องชวนเพื่อน</button>' : '') : WEB && mode === 'local' && seat ? `<button type="button" id="send" class="send">${P[other(seat)] ? 'ส่งลิงก์ผลให้ ' + esc(who(other(seat))) : 'ส่งลิงก์ชวนเพื่อนมาแข่ง'}</button>` : '';
   const zones = () => {
     const el = $('#zones'); if (!el.children.length) el.innerHTML = ZONES.map((z, i) => `<section class="zone" id="zone-${i + 1}" style="--sky:${z[1]};--soil:${z[2]}"><div class="in"><header><h2>${z[0]}</h2><p></p><div class="props">${z[3].map((n, k) => svg(n, k ? 58 : 92)).join('')}</div></header><div class="tiles">${LV.slice(i * 10, i * 10 + 10).map((l, k) => `${go(i * 10 + k + 1)}></button>`).join('')}</div></div></section>`).join('');
     [...el.children].forEach((sec, i) => {
@@ -120,6 +143,8 @@
   const dlg = $('#dlg'), show = (html, cls = '') => { dlg.className = cls; $('#dbody').innerHTML = html; if (!dlg.open) { ret = document.activeElement; dlg.showModal(); } dlg.scrollTop = 0; };
   dlg.addEventListener('close', () => { ret?.focus?.(); });
   const lobby = () => {
+    if (choosing) return gate(); const t = SEATS.filter(s => P[s]);
+    if (ROOM && !seat && t.length === 1) { signup(other(t[0])); $('#dbody h2').insertAdjacentHTML('afterend', `<p>${esc(who(t[0]))} รอแข่งกับคุณอยู่ คุณอยู่ฝ่าย${TH[other(t[0])]}</p>`); $('#join').insertAdjacentHTML('afterend', `<button type="button" class="same" data-seat="${t[0]}">ฉันคือ ${esc(who(t[0]))} เล่นต่อในเครื่องนี้</button>`); return; }
     show(`<h2>เลือกฝ่ายของคุณ</h2><p>คนละฝ่าย คนละเวลา แต่แย่งเชือกเส้นเดียวกัน</p><div class="seats">${SEATS.map(s => `<button type="button" class="seat ${s}" data-seat="${s}">${avatar(P[s] || dflt[s], '#fff', 92)}<b>${esc(P[s]?.name || 'ฝ่าย' + TH[s])}</b><span>${P[s] ? 'เล่นต่อ' : 'ที่ว่าง'}</span></button>`).join('')}</div>`);
   };
   let draft = { look: 0, name: '' };
@@ -128,7 +153,8 @@
   };
   const take = async s => { // ใช้ lease กันสองคนแย่งที่เดียวกัน
     const me = norm({ name: draft.name, look: draft.look, hat: 'none', u: Date.now() }), err = m => { $('#err').textContent = m; }; if (!me) return err('ใส่ชื่อก่อนเข้าเกม');
-    if (mode === 'online') {
+    if (ROOM) { const b = $('#join .cta'); b.disabled = true; try { if (!await db.claim(s, me)) { b.disabled = false; return err('มีคนเข้าฝ่ายนี้ไปแล้ว ปิดหน้าต่างนี้แล้วเลือกอีกฝ่าย'); } } catch { b.disabled = false; return err('ติดต่อห้องไม่ได้ กดเข้าเกมอีกครั้ง'); } }
+    else if (mode === 'online') {
       try { const ref = db.doc('players/' + s), id = Math.random().toString(36).slice(2), r = await ref.acquire({ holder: id, ttlMs: 5000 }); if (!r.acquired) return err('มีคนกำลังเลือกฝ่ายนี้อยู่ รอสักครู่แล้วกดอีกครั้ง'); const now = await ref.get(); if (norm(now.data())) { P[s] = norm(now.data()); render(); return err(`${P[s].name} เข้าฝ่ายนี้ไปแล้ว เลือกอีกฝ่ายได้`); } }
       catch (e) { if (e?.code !== 'invalid_argument') return err('ติดต่อเกมร่วมไม่ได้ กดเข้าเกมอีกครั้ง'); }
     }
@@ -154,9 +180,10 @@
     const n = sel, me = P[seat], o = other(seat), t = task(n, seat), z = ZONES[Math.floor((n - 1) / 10)], a = me.res[n]?.a || 0, mud = P[o] && P[o].used.prank > me.hit, flags = { ...use }; dlg.close();
     if (mud) me.hit++; for (const k in flags) if (flags[k]) me.used[k]++; const r = me.res[n] ||= { s: 0, a: 0, c: 0 }, fresh = a === 0; r.a = a + 1; save();
     $('#ltitle').textContent = `ด่าน ${n} ${LV[n - 1][0]}`; $('#play').hidden = false; document.body.classList.add('playing'); $('#play').style.setProperty('--sky', z[1]); $('#play').style.setProperty('--me', COL[seat]);
-    Stage.play({ eng: t.eng, p: t.p, seed: crypto.getRandomValues(new Uint32Array(1))[0] | 0, me, col: COL[seat], zone: z, mud, more: flags.clock, end: s => { $('#play').hidden = true; document.body.classList.remove('playing'); if (s == null) return level(n); if (flags.star) s = Math.min(1000, Math.round(s * 1.1)); done(n, s, fresh); } });
+    Stage.play({ eng: t.eng, p: t.p, seed: crypto.getRandomValues(new Uint32Array(1))[0] | 0, me, col: COL[seat], zone: z, mud, more: flags.clock, end: s => { $('#play').hidden = true; document.body.classList.remove('playing'); if (s == null || !seat) return level(n); if (flags.star) s = Math.min(1000, Math.round(s * 1.1)); done(n, s, fresh); } });
   };
   const done = (n, s, fresh) => {
+    if (!seat) return lobby();
     const before = state(n), old = fresh ? 0 : best(seat, n), o = other(seat), c0 = xp(seat), r = P[seat].res[n]; r.s = Math.max(r.s, s); save(); log(n, s); const st = state(n), c1 = xp(seat), y = best(o, n); Sound.play(s >= PASS ? 'win' : 'bad'); sel = n; let m;
     if (st.t) m = st.done ? (before.done ? 'ด่านร่วมนี้สำเร็จแล้ว' : 'ภารกิจร่วมสำเร็จ ทั้งคู่ได้โบนัส') : st.t === 'sum' ? `รวมกันได้ ${(st.r || 0) + (st.b || 0)} ขาดอีก ${SUM_TARGET - (st.r || 0) - (st.b || 0)}` : s < PASS && !passed(seat, n) ? `ต้องได้ ${PASS} คะแนนจึงจะผ่าน` : st.t === 'clue' ? (passed(o, n) ? 'ได้รหัสครึ่งหนึ่งแล้ว ไปเปิดล็อกกันเลย' : 'ได้รหัสครึ่งหนึ่งแล้ว รออีกฝ่าย') : `ส่วนของคุณเสร็จแล้ว รอ ${esc(who(o))}`;
     else m = y == null ? `ตั้งคะแนนไว้ให้ ${esc(who(o))} มาโค่นแล้ว` : r.s > y ? `ชนะ ${esc(who(o))} อยู่ ${r.s - y} คะแนน` : r.s === y ? 'คะแนนเท่ากันพอดี' : `ยังแพ้ ${esc(who(o))} อีก ${y - r.s} คะแนน`;
@@ -173,7 +200,7 @@
   const slim = d => d && { ...d, res: Array.from({ length: 100 }, (_, i) => { const x = d.res[i + 1]; return x ? [x.s, x.a, x.c].map(v => v.toString(36)).join('.') : ''; }).join(',') };
   const fat = d => { if (!d) return null; const res = {}; String(d.res || '').split(',').forEach((v, i) => { if (v) { const [a, b, c] = v.split('.').map(q => parseInt(q, 36)); res[i + 1] = { s: a, a: b, c }; } }); return norm({ ...d, res }); };
   const pack = () => 'QD2.' + btoa(unescape(encodeURIComponent(JSON.stringify({ seat, red: slim(P.red), blue: slim(P.blue) })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const link = () => WEB ? location.origin + location.pathname + '#r=' + pack() : pack();
+  const link = () => ROOM ? roomUrl() : WEB ? location.origin + location.pathname + '#r=' + pack() : pack();
   const receive = text => { // คืนข้อความผิดพลาด หรือ '' เมื่อรับผลได้
     let v; try { v = JSON.parse(decodeURIComponent(escape(atob(/QD2\.([\w-]+)/.exec(text)[1].replace(/-/g, '+').replace(/_/g, '/'))))); v.red = fat(v.red); v.blue = fat(v.blue); if (!SEATS.includes(v.seat) || !v[v.seat]) throw 0; } catch { return 'อ่านผลไม่ได้ ตรวจว่าคัดลอกมาครบทั้งลิงก์'; }
     for (const s of SEATS) if (v[s] && P[s] && v[s].name !== P[s].name) return `ฝ่าย${TH[s]}ในเครื่องนี้คือ ${P[s].name} แต่ในลิงก์คือ ${v[s].name} จึงยังไม่รวมผล ให้คนหนึ่งเริ่มเกมใหม่ในตั้งค่า แล้วเปิดลิงก์ของอีกคน`;
@@ -184,13 +211,13 @@
   };
   const share = async b => {
     const url = link(), say = m => { const e = $('#err'); if (e && dlg.open) e.textContent = m; else note(m); };
-    if (WEB && navigator.share) { try { await navigator.share({ title: 'ศึกร้อยด่าน', text: `${P[seat].name} เล่นแล้ว ตาคุณ!`, url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+    if (WEB && navigator.share) { try { await navigator.share({ title: 'ศึกร้อยด่าน', text: ROOM ? `${P[seat].name} ชวนแข่ง ศึกร้อยด่าน` : `${P[seat].name} เล่นแล้ว ตาคุณ!`, url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(url); say(WEB ? 'คัดลอกลิงก์แล้ว วางส่งในแชตได้เลย' : 'คัดลอกแล้ว'); } catch { settings(); $('#out').select(); say('คัดลอกอัตโนมัติไม่ได้ เลือกข้อความไว้ให้แล้ว กดคัดลอกเอง'); }
   };
   const fromHash = () => { const h = location.hash; if (!h.startsWith('#r=')) return; history.replaceState(null, '', location.pathname); const e = receive(h); note(e || (seat ? `รับผลล่าสุดแล้ว คุณเล่นเป็น ${P[seat].name} ฝ่าย${TH[seat]}` : '')); };
   const settings = () => {
-    show(`<h2>ตั้งค่า</h2><p>${mode === 'online' && !denied ? 'ผลบันทึกในเกมร่วมอัตโนมัติ อีกฝ่ายเห็นได้เมื่อเปิดหน้านี้' : 'ผลเก็บอยู่ในเบราว์เซอร์เครื่องนี้ เล่นสลับกันในเครื่องเดียว หรือส่งผลไปอีกเครื่องด้านล่าง'}</p><div class="row"><button type="button" id="seatbtn">เปลี่ยนฝ่าย</button></div>
-    ${seat ? `<h3>ส่งผลให้อีกเครื่อง</h3><p>${WEB ? 'ส่งลิงก์นี้ทางแชต อีกฝ่ายเปิดแล้วคะแนนเข้าเอง' : 'คัดลอกรหัสนี้ส่งทางแชต แล้วให้อีกฝ่ายวางในช่องรับผล'}</p><textarea id="out" readonly rows="3" aria-label="ผลของคุณ">${link()}</textarea><div class="row"><button type="button" class="cta" id="copy">${WEB ? 'ส่งลิงก์ผล' : 'คัดลอกรหัสผล'}</button></div><h3>รับผลจากอีกฝ่าย</h3><textarea id="inp" rows="3" aria-label="วางลิงก์หรือรหัสผลของอีกฝ่าย"></textarea><div class="row"><button type="button" id="load">รับผล</button></div>` : ''}<p class="err" id="err" role="status"></p>
+    show(`<h2>ตั้งค่า</h2><p>${mode === 'online' && !denied ? 'ผลบันทึกในเกมร่วมอัตโนมัติ อีกฝ่ายเห็นได้เมื่อเปิดหน้านี้' : 'ผลเก็บอยู่ในเบราว์เซอร์เครื่องนี้ เล่นสลับกันในเครื่องเดียว หรือส่งผลไปอีกเครื่องด้านล่าง'}</p><div class="row"><button type="button" id="seatbtn">เปลี่ยนฝ่าย</button>${WEB && !ROOM ? '<button type="button" id="leave">เล่นคนละเครื่อง</button>' : ''}</div>
+    ${ROOM ? `<h3>ลิงก์ห้องนี้</h3><p>ส่งให้อีกคน หรือเปิดในเครื่องอื่นของคุณเพื่อเล่นต่อ ใครมีลิงก์นี้ก็เข้าเล่นในห้องได้ จึงส่งเฉพาะคนที่จะเล่นด้วย</p><textarea id="out" readonly rows="2" aria-label="ลิงก์ห้อง">${link()}</textarea><div class="row"><button type="button" class="cta" id="copy">ส่งลิงก์ห้อง</button><button type="button" id="leave">ไปห้องอื่น</button></div>` : seat ? `<h3>ส่งผลให้อีกเครื่อง</h3><p>${WEB ? 'ส่งลิงก์นี้ทางแชต อีกฝ่ายเปิดแล้วคะแนนเข้าเอง' : 'คัดลอกรหัสนี้ส่งทางแชต แล้วให้อีกฝ่ายวางในช่องรับผล'}</p><textarea id="out" readonly rows="3" aria-label="ผลของคุณ">${link()}</textarea><div class="row"><button type="button" class="cta" id="copy">${WEB ? 'ส่งลิงก์ผล' : 'คัดลอกรหัสผล'}</button></div><h3>รับผลจากอีกฝ่าย</h3><textarea id="inp" rows="3" aria-label="วางลิงก์หรือรหัสผลของอีกฝ่าย"></textarea><div class="row"><button type="button" id="load">รับผล</button></div>` : ''}<p class="err" id="err" role="status"></p>
     <h3>เริ่มเกมใหม่ทั้งหมด</h3><p>ล้างคะแนนของทั้งสองฝ่ายแล้วเริ่มจากด่าน 1 ผลแมตช์นี้จะเก็บไว้ในสมุดสถิติ</p><div class="row"><button type="button" id="wipe" class="danger">เริ่มเกมใหม่</button></div>`);
   };
 
@@ -198,6 +225,7 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
     if (b.classList.contains('book')) return stats();
+    if (d.room) return enter(d.room);
     if (d.again) { sel = +d.again; use = {}; return start(); }
     if (b.classList.contains('rnd')) { const L = []; for (let n = 1; n <= 100; n++) if (n !== sel && openZone(Math.floor((n - 1) / 10))) L.push(n); return level(L[Math.floor(Math.random() * L.length)]); }
     if (d.n) return level(+d.n); if (d.seat) return P[d.seat] ? sit(d.seat) : signup(d.seat);
@@ -206,19 +234,23 @@
     if (d.buy) { if (coins(seat) >= ITEMS[d.buy][1]) { P[seat].buy[d.buy]++; save(); shop(); $(`[data-buy=${d.buy}]`)?.focus(); } return; }
     if (d.hat) { const me = P[seat]; if (d.hat !== 'none' && !me.hats.includes(d.hat)) { if (coins(seat) < HATS[d.hat][1]) return; me.hats.push(d.hat); } me.hat = d.hat; save(); shop(); return; }
     switch (b.id) {
-      case 'pick': case 'me': case 'seatbtn': return b.id === 'me' && seat ? settings() : lobby(); case 'solo': return goLocal(); case 'start': return start(); case 'coin': return shop(); case 'x': return dlg.close(); case 'quit': return Stage.cur?.quit();
+      case 'pick': case 'me': case 'seatbtn': return b.id === 'me' && seat ? settings() : lobby(); case 'solo': if (WEB) return enter('local'); return goLocal();
+      case 'leave': return gate();
+      case 'mkroom': b.disabled = true; $('#err').textContent = 'กำลังสร้างห้อง'; try { return enter(await Cloud.create()); } catch { b.disabled = false; $('#err').textContent = 'สร้างห้องไม่ได้ ตรวจอินเทอร์เน็ตแล้วกดอีกครั้ง'; return; } case 'start': return start(); case 'coin': return shop(); case 'x': return dlg.close(); case 'quit': return Stage.cur?.quit();
       case 'throw': P[seat].used.prank++; save(); return shop();
       case 'swap': seat = other(seat); if (!P[seat]) { const s = seat; seat = other(s); return signup(s); } store.set({ seat }); return render();
-      case 'snd': Sound.on = !Sound.on; store.set({ mute: !Sound.on }); return snd();
+      case 'snd': Sound.on = !Sound.on; ls.set('quest-duel-mute', !Sound.on); return snd();
       case 'copy': case 'send': return share();
       case 'load': { const e = receive($('#inp').value); if (seat || e) $('#err').textContent = e || 'รับผลแล้ว'; return; }
       case 'wipe': if (b.dataset.sure) { try { await archive(); if (mode === 'online') for (const s of SEATS) { await db.doc('players/' + s).delete(); await db.doc('history/' + s).delete(); } } catch { $('#err').textContent = 'ลบไม่สำเร็จ ลองอีกครั้ง'; return; } P = { red: null, blue: null }; H = { red: [], blue: [] }; seat = null; pend = dirty = hDirty = false; store.set({ H: null, red: null, blue: null, mine: null, pend: false, seat: null }); render(); return lobby(); } b.dataset.sure = 1; b.textContent = 'กดอีกครั้งเพื่อยืนยัน'; return;
     }
   });
-  document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'join') { draft.name = $('#nm').value.trim(); take(draft.s); } if (e.target.id === 'unlock') { const n = sel; if ($('#cd').value.trim() === code(n).join('')) { P[seat].res[n].c = 1; save(); Sound.play('win'); level(n); } else { Sound.play('bad'); $('#err').textContent = 'รหัสยังไม่ถูก ถามอีกฝ่ายดูอีกที'; } } });
+  document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'enter') { const id = roomIn($('#rl').value); if (id) enter(id); else $('#err').textContent = 'ลิงก์ห้องไม่ครบ คัดลอกมาใหม่ทั้งลิงก์'; } if (e.target.id === 'join') { draft.name = $('#nm').value.trim(); take(draft.s); } if (e.target.id === 'unlock') { const n = sel; if ($('#cd').value.trim() === code(n).join('')) { P[seat].res[n].c = 1; save(); Sound.play('win'); level(n); } else { Sound.play('bad'); $('#err').textContent = 'รหัสยังไม่ถูก ถามอีกฝ่ายดูอีกที'; } } });
   const snd = () => { $('#snd').innerHTML = svg(Sound.on ? 'speaker' : 'mute', 28); $('#snd').setAttribute('aria-label', Sound.on ? 'ปิดเสียง' : 'เปิดเสียง'); };
-  Sound.on = !store.get().mute; snd(); render();
-  if (window.claude?.use) { const t = setTimeout(() => { if (mode === 'wait') { late = true; note('กำลังเชื่อมเกมร่วม ใช้เวลานานกว่าปกติ'); render(); } }, 10000); window.claude.use('db').then(d => { clearTimeout(t); if (mode !== 'wait') return; late = false; note(''); d ? goOnline(d) : goLocal(); }, () => { if (mode === 'wait') goLocal(); }); } else goLocal();
-  addEventListener('hashchange', () => { if (mode === 'local') { dlg.close(); fromHash(); } });
+  Sound.on = !ls.get('quest-duel-mute', store.get().mute); snd(); render();
+  if (window.claude?.use) { const t = setTimeout(() => { if (mode === 'wait') { late = true; note('กำลังเชื่อมเกมร่วม ใช้เวลานานกว่าปกติ'); render(); } }, 10000); window.claude.use('db').then(d => { clearTimeout(t); if (mode !== 'wait') return; late = false; note(''); d ? goOnline(d) : goLocal(); }, () => { if (mode === 'wait') goLocal(); }); }
+  else if (WEB && !location.hash.startsWith('#r=')) { const id = roomIn(location.hash) || ls.get('quest-duel-last', ''); id === 'local' ? goLocal() : /^[0-9a-f]{24}$/.test(id) ? goRoom(id) : gate(location.hash.startsWith('#room=') ? 'ลิงก์ห้องไม่ครบ คัดลอกมาใหม่ทั้งลิงก์' : ''); }
+  else goLocal();
+  addEventListener('hashchange', () => { const id = roomIn(location.hash); if (WEB && id && id !== ROOM) return enter(id); if (mode === 'local') { dlg.close(); fromHash(); } });
   window.QD = { level, start, state, get P() { return P; } };
 }
