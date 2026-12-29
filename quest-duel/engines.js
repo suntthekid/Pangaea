@@ -12,6 +12,12 @@ const txt = (c, s, x, y, z = 20, f = INK, al = 'center') => { c.font = `600 ${z}
 const land = (c, g, y = 430) => { c.fillStyle = g.sky; c.fillRect(0, 0, W, H); c.fillStyle = '#ffffff88'; [[60, 70], [250, 45], [340, 110]].forEach(a => { dot(c, a[0], a[1], 20, '#ffffff88'); dot(c, a[0] + 22, a[1] + 4, 15, '#ffffff88'); dot(c, a[0] - 20, a[1] + 6, 13, '#ffffff88'); }); c.fillStyle = g.ground; c.fillRect(0, y, W, H - y); c.fillStyle = INK; c.fillRect(0, y - 1.5, W, 3); };
 const near = (a, b, x, y, r) => (a - x) ** 2 + (b - y) ** 2 < r * r;
 const E = {};
+// สุ่มโจทย์โดยหยิบข้อที่ไม่เคยเจอหรือเจอนานที่สุดก่อน จำไว้ในเครื่องของผู้เล่น
+const SEEN = (() => { try { return JSON.parse(localStorage.getItem('quest-duel-seen')) || {}; } catch { return {}; } })();
+const fresh = (g, list, n, id) => {
+  const out = g.mix(list).sort((a, b) => (SEEN[id(a)] || 0) - (SEEN[id(b)] || 0)).slice(0, n), now = Date.now();
+  out.forEach(q => { SEEN[id(q)] = now; }); try { localStorage.setItem('quest-duel-seen', JSON.stringify(SEEN)); } catch { } return g.mix(out);
+};
 
 E.shoot = { t: 30, how: 'แตะที่เป้าเพื่อยิง ชั้นบนได้ 3 กลาง 2 ล่าง 1 ยิงพลาดเปลืองกระสุน แตะแถบล่างเพื่อบรรจุกระสุน', run(g, p) {
   const s = p.small ? 50 : 60, rows = [120, 240, 360], T = [];
@@ -330,7 +336,7 @@ E.math = { how: 'เลือกคำตอบที่ถูก ตอบไ�
     const w = new Set([r]); while (w.size < 4) { const e = r + g.any([-10, -3, -2, -1, 1, 2, 3, 10, R(-6, 6)]); if (e >= 0) w.add(e); } return { q: `<b>${q}</b>`, a: [...w], cls: 'two' };
   });
 } };
-E.quiz = { how: 'เลือกคำตอบที่ถูกที่สุด', run(g, p) { const Q = g.mix(QUIZ[p.set]).slice(0, p.n); asker(g, Q.length, k => ({ q: `<p>${Q[k][0]}</p>`, a: Q[k].slice(1) })); } };
+E.quiz = { how: 'เลือกคำตอบที่ถูกที่สุด', run(g, p) { const Q = fresh(g, QUIZ[p.set], p.n, q => q[0]); asker(g, Q.length, k => ({ q: `<p>${Q[k][0]}</p>`, a: Q[k].slice(1) })); } };
 
 E.clock = { how: 'อ่านเวลาบนหน้าปัด บวกนาทีที่กำหนด แล้วเลือกเวลาที่ถูก', run(g, p) {
   const f = m => { m = (m + 720) % 720; return `${Math.floor(m / 60) || 12}:${String(m % 60).padStart(2, '0')}`; };
@@ -395,7 +401,7 @@ E.order = { how: 'แตะเลขจากน้อยไปมากให�
   g.mix([...Array(p.n).keys()]).forEach(i => el.append(B(i + 1, '', b => { if (b.classList.contains('ok')) return; if (i + 1 === k) { k++; b.classList.add('ok'); g.sfx('tick'); g.part((k - 1) / p.n); if (k > p.n) g.win(pen); } else { pen += 20; g.sfx('bad'); g.say('หาเลข ' + k); } })));
 } };
 E.steps = { how: 'แตะขั้นตอนที่ต้องทำก่อนตามลำดับ แตะผิดเสียแต้ม', run(g, p) {
-  const sets = g.mix(STEPS[p.set]).slice(0, p.n), msg = D('msg'), el = D('ans steps'); g.el.append(msg, el); let r = 0, k = 0, pen = 0;
+  const sets = fresh(g, STEPS[p.set], p.n, q => q.join()), msg = D('msg'), el = D('ans steps'); g.el.append(msg, el); let r = 0, k = 0, pen = 0;
   const next = () => { k = 0; el.innerHTML = ''; msg.textContent = `ชุดที่ ${r + 1} จาก ${sets.length}`; g.mix(sets[r].map((s, i) => [s, i])).forEach(([s, i]) => el.append(B(s, '', b => { if (b.classList.contains('ok')) return; if (i === k) { k++; b.classList.add('ok'); b.innerHTML = `${k}. ${s}`; g.sfx('tick'); g.part((r + k / sets[r].length) / sets.length); if (k === sets[r].length) { r++; g.sfx('good'); r < sets.length ? g.after(400, next) : g.win(pen); } } else { pen += 45; g.sfx('bad'); b.classList.add('no'); g.after(400, () => b.classList.remove('no')); } }))); }; next();
 } };
 
@@ -423,7 +429,7 @@ E.budget = { how: 'แตะเลือกของให้ราคารว�
 } };
 
 E.jugs = { how: 'แตะก๊อกแล้วแตะเหยือกเพื่อเติม แตะเหยือกแล้วแตะอีกใบเพื่อเท แตะเหยือกแล้วแตะอ่างเพื่อทิ้ง', run(g, p) {
-  const [A, Bc, goal] = g.any(p.sets), cap = [A, Bc], v = [0, 0], seen = { '0,0': 0 }, Q = [[0, 0]]; let min = 9;
+  const [A, Bc, goal] = fresh(g, p.sets, 1, q => 'j' + q)[0], cap = [A, Bc], v = [0, 0], seen = { '0,0': 0 }, Q = [[0, 0]]; let min = 9;
   const moves = ([a, b]) => { const x = Math.min(a, Bc - b), y = Math.min(b, A - a); return [[A, b], [a, Bc], [0, b], [a, 0], [a - x, b + x], [a + y, b - y]]; };
   for (const s of Q) { if (s.includes(goal)) { min = seen[s + '']; break; } for (const q of moves(s)) if (seen[q + ''] == null) { seen[q + ''] = seen[s + ''] + 1; Q.push(q); } }
   const msg = D('msg big', `ตวงให้เหลือ ${goal} ลิตรในเหยือกใบใดก็ได้`), el = D('jugs'), cnt = D('msg'); g.el.append(msg, el, cnt); let sel = null, n = 0;

@@ -79,7 +79,7 @@
       if (!openZone(Math.floor((n - 1) / 10))) break; const s = state(n), m = best(seat, n), y = best(o, n); if (!next && !passed(seat, n)) next = n; if (L.length > 5) continue;
       if (s.t && !s.done && y != null) { if (s.t === 'clue' && passed(seat, n) && passed(o, n)) L.unshift([n, 'g', 'ได้รหัสครบสองครึ่งแล้ว ไปเปิดล็อก']); else if (s.t === 'sum' ? m == null || m <= y : passed(o, n) && !passed(seat, n)) L.unshift([n, 'g', `${esc(who(o))} ทำส่วนของเขาแล้ว รอคุณ`]); } else if (!s.t && y != null && y > (m ?? 0) && n !== next) L.push([n, o, m == null ? `${esc(who(o))} ทำไว้ ${y} มาโค่นเลย` : `แพ้อยู่ ${y - m} คะแนน`]);
     }
-    e.innerHTML = (next ? `${go(next)} class="cta">${best(seat, next) == null ? 'เล่น' : 'แก้มือ'}ด่าน ${next} ${LV[next - 1][0]}</button>` : '') + L.slice(0, 4).map(([n, k, s]) => `${go(n)} class="job ${k}"><b>${n}</b><span>${LV[n - 1][0]}<small>${s}</small></span></button>`).join('') + sendBtn();
+    e.innerHTML = (next ? `${go(next)} class="cta">${best(seat, next) == null ? 'เล่น' : 'แก้มือ'}ด่าน ${next} ${LV[next - 1][0]}</button>` : '') + '<button type="button" class="rnd">สุ่มด่านให้หน่อย</button>' + L.slice(0, 4).map(([n, k, s]) => `${go(n)} class="job ${k}"><b>${n}</b><span>${LV[n - 1][0]}<small>${s}</small></span></button>`).join('') + sendBtn();
   };
   const sendBtn = () => WEB && mode === 'local' && seat ? `<button type="button" id="send" class="send">${P[other(seat)] ? 'ส่งลิงก์ผลให้ ' + esc(who(other(seat))) : 'ส่งลิงก์ชวนเพื่อนมาแข่ง'}</button>` : '';
   const zones = () => {
@@ -123,7 +123,7 @@
     if (s.t === 'split') co = `<ul class="roles">${SEATS.map(q => `<li class="${q}"><b>${esc(who(q))}</b> ${l[3][q][2]}<em>${passed(q, n) ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ'}</em></li>`).join('')}</ul>`;
     if (s.t === 'clue') { const c = code(n), half = seat === 'red' ? [c[0], c[1], '?', '?'] : ['?', '?', c[2], c[3]]; co = `<div class="code">${(s.done ? c : passed(seat, n) ? half : ['?', '?', '?', '?']).map(x => `<b>${x}</b>`).join('')}</div>` + (s.done ? '<p>เปิดล็อกสำเร็จแล้ว</p>' : passed(seat, n) ? (passed(o, n) ? `<form id="unlock"><label for="cd">ถามอีกครึ่งจาก ${esc(who(o))} แล้วใส่รหัส 4 หลัก</label><div class="row"><input id="cd" inputmode="numeric" maxlength="4" autocomplete="off"><button class="cta" type="submit">เปิดล็อก</button></div><p class="err" id="err" role="alert"></p></form>` : `<p>นี่คือครึ่งของคุณ รอ ${esc(who(o))} เล่นให้ผ่านเพื่อเอาอีกครึ่ง</p>`) : ''); }
     show(`<div class="lv" style="--sky:${ZONES[Math.floor((n - 1) / 10)][1]}">${svg(lvIcon(n, seat), 96)}<div><h2>ด่าน ${n} ${l[0]}</h2><p>${l[1]}</p></div></div>${s.t ? `<p class="co">${HOWCO[s.t]}</p>${co}` : `<div class="vs"><div class="${seat}"><span>คุณ</span><b>${m ?? '–'}</b></div><div class="${o}"><span>${esc(who(o))}</span><b>${y ?? '–'}</b></div></div>`}
-      <h3>${t.role ? 'หน้าที่ของคุณ: ' + t.role : 'วิธีเล่น'}</h3><p>${E[t.eng].how} ได้ ${PASS} คะแนนขึ้นไปถือว่าผ่าน</p>${mud ? `<p class="mudnote">${svg('prank', 30)} ${esc(who(o))} ส่งโคลนมาป่วนรอบนี้</p>` : ''}
+      <h3>${t.role ? 'หน้าที่ของคุณ: ' + t.role : 'วิธีเล่น'}</h3><p>${E[t.eng].how} ได้ ${PASS} คะแนนขึ้นไปถือว่าผ่าน เล่นซ้ำได้ไม่จำกัด โจทย์สุ่มใหม่ทุกรอบ และเก็บคะแนนที่ดีที่สุดไว้</p>${mud ? `<p class="mudnote">${svg('prank', 30)} ${esc(who(o))} ส่งโคลนมาป่วนรอบนี้</p>` : ''}
       <div class="items">${['clock', 'star'].filter(k => have(seat, k)).map(k => `<button type="button" data-use="${k}" aria-pressed="false">${svg(k, 30)}ใช้${ITEMS[k][0]} (มี ${have(seat, k)})</button>`).join('')}</div><button class="cta wide" id="start" type="button">${m == null ? 'เริ่มเล่น' : 'เล่นอีกครั้ง'}</button>`, 'level');
   };
   const ICON = { shoot: 'target', aim: 'target', whack: 'hammer', dash: 'shoe', run: 'shoe', math: 'pencil', quiz: 'bulb', pipes: 'bottle', lights: 'bulb', maze: 'star', order: 'pencil', steps: 'book', lock: 'lock', phone: 'phone', budget: 'basket', cash: 'coin', jugs: 'bottle', hanoi: 'plate', slide: 'key', path: 'rock', scale: 'basket', clock: 'clock', penalty: 'football', pong: 'pingpong', simon: 'heart' };
@@ -133,7 +133,7 @@
     const n = sel, me = P[seat], o = other(seat), t = task(n, seat), z = ZONES[Math.floor((n - 1) / 10)], a = me.res[n]?.a || 0, mud = P[o] && P[o].used.prank > me.hit, flags = { ...use }; dlg.close();
     if (mud) me.hit++; for (const k in flags) if (flags[k]) me.used[k]++; const r = me.res[n] ||= { s: 0, a: 0, c: 0 }, fresh = a === 0; r.a = a + 1; save();
     $('#ltitle').textContent = `ด่าน ${n} ${LV[n - 1][0]}`; $('#play').hidden = false; document.body.classList.add('playing'); $('#play').style.setProperty('--sky', z[1]); $('#play').style.setProperty('--me', COL[seat]);
-    Stage.play({ eng: t.eng, p: t.p, seed: n * 1009 + a * 7, me, col: COL[seat], zone: z, mud, more: flags.clock, end: s => { $('#play').hidden = true; document.body.classList.remove('playing'); if (s == null) return level(n); if (flags.star) s = Math.min(1000, Math.round(s * 1.1)); done(n, s, fresh); } });
+    Stage.play({ eng: t.eng, p: t.p, seed: crypto.getRandomValues(new Uint32Array(1))[0] | 0, me, col: COL[seat], zone: z, mud, more: flags.clock, end: s => { $('#play').hidden = true; document.body.classList.remove('playing'); if (s == null) return level(n); if (flags.star) s = Math.min(1000, Math.round(s * 1.1)); done(n, s, fresh); } });
   };
   const done = (n, s, fresh) => {
     const before = state(n), old = fresh ? 0 : best(seat, n), o = other(seat), c0 = xp(seat), r = P[seat].res[n]; r.s = Math.max(r.s, s); save(); const st = state(n), c1 = xp(seat), y = best(o, n); Sound.play(s >= PASS ? 'win' : 'bad'); sel = n; let m;
@@ -141,7 +141,7 @@
     else m = y == null ? `ตั้งคะแนนไว้ให้ ${esc(who(o))} มาโค่นแล้ว` : r.s > y ? `ชนะ ${esc(who(o))} อยู่ ${r.s - y} คะแนน` : r.s === y ? 'คะแนนเท่ากันพอดี' : `ยังแพ้ ${esc(who(o))} อีก ${y - r.s} คะแนน`;
     let nx = 0; for (let i = 1; i < 100 && !nx; i++) { const k = (n - 1 + i) % 100 + 1; if (openZone(Math.floor((k - 1) / 10)) && !passed(seat, k)) nx = k; }
     show(`<div class="res ${seat}"><div class="big3">${starRow(s, 52)}</div><b class="score">${s}</b><p>${s >= PASS ? 'ผ่านด่าน' : 'ยังไม่ผ่าน ลองใหม่ได้ไม่จำกัด'}${old && s <= old ? ` คะแนนดีที่สุดของคุณคือ ${old}` : ''}</p></div><p class="m">${m}</p>${c1.c > c0.c || c1.lv > c0.lv ? `<p class="gain">${c1.c > c0.c ? svg('coin', 30) + ' ได้ ' + (c1.c - c0.c) + ' เหรียญ' : ''}${c1.lv > c0.lv ? ' ขึ้นเป็นเลเวล ' + c1.lv : ''}</p>` : ''}
-      <div class="row"><button type="button" data-n="${n}">${st.t === 'clue' && passed(seat, n) ? 'ดูรหัส' : 'เล่นซ้ำ'}</button>${nx ? `<button type="button" class="cta" data-n="${nx}">ไปด่าน ${nx}</button>` : ''}</div>${sendBtn()}<p class="err" id="err" role="status"></p>`, 'result');
+      <div class="row"><button type="button" data-again="${n}">เล่นซ้ำ</button>${st.t === 'clue' && passed(seat, n) ? `<button type="button" data-n="${n}">ดูรหัส</button>` : ''}<button type="button" class="rnd">สุ่มด่าน</button>${nx ? `<button type="button" class="cta" data-n="${nx}">ไปด่าน ${nx}</button>` : ''}</div>${sendBtn()}<p class="err" id="err" role="status"></p>`, 'result');
   };
   const shop = () => {
     if (!seat) return lobby(); const c = coins(seat), me = P[seat];
@@ -175,6 +175,8 @@
   // ---------- เหตุการณ์ ----------
   document.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+    if (d.again) { sel = +d.again; use = {}; return start(); }
+    if (b.classList.contains('rnd')) { const L = []; for (let n = 1; n <= 100; n++) if (n !== sel && openZone(Math.floor((n - 1) / 10))) L.push(n); return level(L[Math.floor(Math.random() * L.length)]); }
     if (d.n) return level(+d.n); if (d.seat) return P[d.seat] ? sit(d.seat) : signup(d.seat);
     if (d.look) { draft.look = +d.look; document.querySelectorAll('[data-look]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
     if (d.use) { use[d.use] = !use[d.use]; b.setAttribute('aria-pressed', use[d.use]); return; }
