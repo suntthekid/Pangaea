@@ -1,0 +1,179 @@
+{
+  const KEY = 'quest-duel-v1', SEATS = ['red', 'blue'], TH = { red: 'แดง', blue: 'น้ำเงิน' }, COL = { red: RED, blue: BLUE }, PASS = 500, OPEN = 5;
+  const ITEMS = { clock: ['นาฬิกาเผื่อเวลา', 30, 'เวลาเพิ่ม 25% เหมาะกับปริศนาและเกมยิง'], star: ['ดาวนำโชค', 45, 'คะแนนรอบนั้นเพิ่ม 10%'], prank: ['โคลนป่วน', 40, 'ส่งโคลนไปบังจอรอบถัดไปของอีกฝ่าย'] };
+  const RANK = ['มือใหม่หัดเล่น', 'นักสู้ข้างบ้าน', 'ขาประจำงานวัด', 'ตัวตึงประจำซอย', 'มือวางอันดับหนึ่ง', 'ยอดฝีมือ', 'เซียนร้อยด่าน', 'ตำนานหมู่บ้าน'];
+  const other = s => s === 'red' ? 'blue' : 'red', esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), int = (v, m = 1e6) => Math.max(0, Math.min(m, Math.floor(Number(v) || 0)));
+  let P = { red: null, blue: null }, seat = null, mode = 'wait', db = null, denied = false, late = false, pend = false, loaded = {}, sel = null, use = {}, ret = null;
+  const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, set(o) { try { localStorage.setItem(KEY, JSON.stringify({ ...this.get(), ...o })); } catch { } } };
+
+  // ---------- ข้อมูลผู้เล่น: ทุกค่าเพิ่มอย่างเดียว จึงรวมจากหลายเครื่องได้โดยไม่ทับกัน ----------
+  const norm = d => {
+    if (!d || typeof d !== 'object' || !d.name) return null;
+    const n = { name: String(d.name).slice(0, 16), look: int(d.look, 3), hat: HATS[d.hat] ? d.hat : 'none', u: int(d.u, 1e15), hats: (Array.isArray(d.hats) ? d.hats : []).filter(h => HATS[h]), buy: {}, used: {}, hit: int(d.hit), res: {} };
+    for (const k in ITEMS) { n.buy[k] = int(d.buy?.[k]); n.used[k] = int(d.used?.[k]); }
+    for (const k in d.res || {}) { const i = int(k, 101), r = d.res[k]; if (i >= 1 && i <= 100 && r) n.res[i] = { s: int(r.s, 1000), a: int(r.a), c: r.c ? 1 : 0 }; }
+    return n;
+  };
+  const join = (x, y) => {
+    if (!x || !y) return x || y; const n = structuredClone(x.u >= y.u ? x : y); n.hats = [...new Set([...x.hats, ...y.hats])]; n.hit = Math.max(x.hit, y.hit);
+    for (const k in ITEMS) { n.buy[k] = Math.max(x.buy[k], y.buy[k]); n.used[k] = Math.max(x.used[k], y.used[k]); }
+    for (const k of new Set([...Object.keys(x.res), ...Object.keys(y.res)])) { const a = x.res[k] || { s: 0, a: 0, c: 0 }, b = y.res[k] || { s: 0, a: 0, c: 0 }; n.res[k] = { s: Math.max(a.s, b.s), a: Math.max(a.a, b.a), c: a.c | b.c }; } return n;
+  };
+  const best = (s, n) => P[s]?.res[n]?.s ?? null, passed = (s, n) => (best(s, n) ?? 0) >= PASS, stars = v => v >= 880 ? 3 : v >= 700 ? 2 : v >= PASS ? 1 : 0;
+  const state = n => {
+    const t = LV[n - 1][4], r = best('red', n), b = best('blue', n);
+    if (!t) return { t: '', r, b, own: r == null || b == null ? null : Math.max(r, b) < 1 ? null : r > b ? 'red' : b > r ? 'blue' : 'tie' };
+    const done = t === 'sum' ? r != null && b != null && r + b >= SUM_TARGET : passed('red', n) && passed('blue', n) && (t !== 'clue' || P.red.res[n].c || P.blue.res[n].c); return { t, r, b, done: !!done };
+  };
+  const xp = s => { let x = 0, c = 0; for (const k in P[s]?.res || {}) { const v = P[s].res[k].s; x += Math.round(v / 10); c += stars(v) * 10; if (state(+k).done) { x += 100; c += 40; } } return { x, c, lv: Math.floor(Math.sqrt(x / 90)) + 1 }; };
+  const spent = d => Object.keys(ITEMS).reduce((a, k) => a + d.buy[k] * ITEMS[k][1], 0) + d.hats.reduce((a, h) => a + HATS[h][1], 0), coins = s => Math.max(0, xp(s).c - spent(P[s])), have = (s, k) => Math.max(0, P[s].buy[k] - P[s].used[k]);
+  const tally = () => { const c = { red: 0, blue: 0, tie: 0, green: 0, both: 0 }; for (let n = 1; n <= 100; n++) { const s = state(n); if (s.own) { c[s.own]++; c.both++; } if (s.done) c.green++; } return c; };
+  const openZone = z => { for (let k = 0; k < z; k++) { let c = 0; for (let n = k * 10 + 1; n <= k * 10 + 10; n++) if (seat && passed(seat, n)) c++; if (c < OPEN) return false; } return true; };
+  const code = n => { const r = rng(n * 7919); return Array.from({ length: 4 }, () => 1 + Math.floor(r() * 9)); };
+
+  // ---------- บันทึก ----------
+  let writing = false, dirty = false;
+  const save = () => {
+    P[seat].u = Date.now(); if (mode === 'local') { store.set({ red: P.red, blue: P.blue }); return render(); }
+    pend = true; store.set({ mine: P[seat], mineSeat: seat, pend: true }); dirty = true; flush(); render();
+  };
+  const flush = async () => {
+    if (writing || !dirty || !db) return; writing = true; dirty = false; const s = seat;
+    try { await db.doc('players/' + s).set(structuredClone(P[s])); if (!dirty) { pend = false; store.set({ pend: false }); } denied = false; note(''); }
+    catch (e) { if (e?.code === 'invalid_argument') { denied = true; note('บันทึกขึ้นเกมร่วมไม่ได้ ให้เจ้าของเกมตั้งสิทธิ์คุณเป็น Editor หรือ Contributor ระหว่างนี้ผลเก็บอยู่ในเครื่องนี้ และส่งเป็นรหัสผลได้ในหน้าตั้งค่า'); } else { dirty = true; note('ยังส่งผลขึ้นเกมร่วมไม่ได้ กำลังลองใหม่'); setTimeout(flush, 5000 + Math.random() * 3000); } }
+    writing = false; if (dirty && !denied) setTimeout(flush, 400);
+  };
+  const note = s => { const e = $('#note'); e.textContent = s; e.hidden = !s; };
+  const goLocal = () => { mode = 'local'; const s = store.get(); P.red = norm(s.red); P.blue = norm(s.blue); seat = SEATS.includes(s.seat) && P[s.seat] ? s.seat : null; note(''); render(); if (!seat) lobby(); };
+  const goOnline = d => {
+    db = d; mode = 'online'; const saved = store.get(); pend = !!saved.pend; const mine = pend ? norm(saved.mine) : null; const timer = setTimeout(() => { if (mode === 'online' && !(loaded.red && loaded.blue)) { late = true; note('ยังติดต่อที่เก็บผลไม่ได้ กำลังลองต่อ'); render(); } }, 10000);
+    SEATS.forEach(s => db.doc('players/' + s).onSnapshot(snap => {
+      if (!snap.exists && snap.metadata.fromCache) return; const first = !loaded[s]; let v = snap.exists ? norm(snap.data()) : null; if (first && mine && saved.mineSeat === s) { v = join(v, mine); }
+      const own = s === seat; if (own && (pend || writing || dirty) && P[s]) v = join(v, P[s]); P[s] = v; loaded[s] = true;
+      if (loaded.red && loaded.blue && !snap.metadata.fromCache) { clearTimeout(timer); if (late) { late = false; note(''); } }
+      if (loaded.red && loaded.blue && !seat) { if (SEATS.includes(saved.seat) && P[saved.seat]) { seat = saved.seat; if (mine) { dirty = true; flush(); } } else if (!$('#dlg').open) lobby(); } else if (own && !v) { seat = null; lobby(); }
+      render();
+    }, () => { note('การเชื่อมต่อหลุด โหลดหน้านี้ใหม่เพื่อเล่นต่อกับอีกฝ่าย'); }));
+  };
+
+  // ---------- หน้าหลัก ----------
+  const who = s => P[s]?.name || 'ฝ่าย' + TH[s], dflt = { red: { look: 0, hat: 'none' }, blue: { look: 1, hat: 'none' } };
+  const starRow = (v, s = 14) => [1, 2, 3].map(i => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria-hidden="true"><path d="M20 3L25 15 38 16 28 24 31 37 20 30 9 37 12 24 2 16 15 15Z" fill="${i <= stars(v) ? YELLOW : 'none'}" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>`).join('');
+  let tugKey = '';
+  const render = () => {
+    const c = tally(), k = [P.red, P.blue].map(p => p ? p.look + p.hat : '-').join('|');
+    if (k !== tugKey) { tugKey = k; $('#tug').innerHTML = tugSvg(P.red || dflt.red, P.blue || dflt.blue, 0); }
+    const team = $('#tug .team'); team.style.transform = `translateX(${Math.max(-95, Math.min(95, (c.blue - c.red) * 7))}px)`;
+    SEATS.forEach(s => { const e = $('#side-' + s), x = P[s] && xp(s); e.innerHTML = `<h2>${esc(who(s))}${s === seat ? ' <small>คุณ</small>' : ''}</h2><b class="n">${c[s]}</b><span>ด่านที่ชนะ</span><p>${x ? `เลเวล ${x.lv} ${RANK[Math.min(RANK.length - 1, Math.floor((x.lv - 1) / 1.4))]}` : 'ยังไม่มีคนเล่นฝั่งนี้'}</p>`; });
+    $('#green b').textContent = `${c.green}/20`;
+    const d = c.red - c.blue, l = d > 0 ? 'red' : 'blue'; let st = !P.red || !P.blue ? 'ชวนอีกคนเข้ามา แล้วเล่นคนละเวลาได้เลย ไม่ต้องออนไลน์พร้อมกัน' : d === 0 ? 'เชือกยังอยู่ตรงกลาง เล่นด่านเดียวกันให้ได้คะแนนมากกว่าเพื่อดึงเชือก' : `${who(l)} ดึงเชือกนำอยู่ ${Math.abs(d)} ด่าน`;
+    if (c.both === 80 && c.green === 20) st = d ? `จบครบ 100 ด่าน ${who(l)} เป็นแชมป์` : 'จบครบ 100 ด่าน เสมอกัน เล่นซ้ำเพื่อแย่งด่านคืนได้'; $('#status').textContent = mode === 'wait' ? 'กำลังเปิดเกม' : st;
+    $('#me').innerHTML = seat ? `${avatar(P[seat], COL[seat], 34)}<span>${esc(P[seat].name)}</span>` : 'เลือกฝ่าย'; $('#coin').innerHTML = svg('coin', 26) + (seat ? coins(seat) : 0); $('#swap').hidden = mode !== 'local' || !seat;
+    todo(); zones();
+  };
+  const go = n => `<button type="button" data-n="${n}"`;
+  const todo = () => {
+    const e = $('#todo'); if (!seat) { e.innerHTML = `<button class="cta" id="pick" type="button" ${mode === 'wait' && !late ? 'disabled' : ''}>เลือกฝ่ายแล้วเริ่มเล่น</button>${mode === 'wait' && late || mode === 'online' && late ? '<button type="button" id="solo">เล่นสองคนในเครื่องนี้แทน</button>' : ''}`; return; }
+    const o = other(seat), L = []; let next = 0;
+    for (let n = 1; n <= 100; n++) {
+      if (!openZone(Math.floor((n - 1) / 10))) break; const s = state(n), m = best(seat, n), y = best(o, n); if (!next && !passed(seat, n)) next = n; if (L.length > 5) continue;
+      if (s.t && !s.done && y != null) { if (s.t === 'clue' && passed(seat, n) && passed(o, n)) L.unshift([n, 'g', 'ได้รหัสครบสองครึ่งแล้ว ไปเปิดล็อก']); else if (s.t === 'sum' ? m == null || m <= y : passed(o, n) && !passed(seat, n)) L.unshift([n, 'g', `${esc(who(o))} ทำส่วนของเขาแล้ว รอคุณ`]); } else if (!s.t && y != null && y > (m ?? 0) && n !== next) L.push([n, o, m == null ? `${esc(who(o))} ทำไว้ ${y} มาโค่นเลย` : `แพ้อยู่ ${y - m} คะแนน`]);
+    }
+    e.innerHTML = (next ? `${go(next)} class="cta">${best(seat, next) == null ? 'เล่น' : 'แก้มือ'}ด่าน ${next} ${LV[next - 1][0]}</button>` : '') + L.slice(0, 4).map(([n, k, s]) => `${go(n)} class="job ${k}"><b>${n}</b><span>${LV[n - 1][0]}<small>${s}</small></span></button>`).join('');
+  };
+  const zones = () => {
+    const el = $('#zones'); if (!el.children.length) el.innerHTML = ZONES.map((z, i) => `<section class="zone" id="zone-${i + 1}" style="--sky:${z[1]};--soil:${z[2]}"><div class="in"><header><h2>${z[0]}</h2><p></p><div class="props">${z[3].map((n, k) => svg(n, k ? 58 : 92)).join('')}</div></header><div class="tiles">${LV.slice(i * 10, i * 10 + 10).map((l, k) => `${go(i * 10 + k + 1)}></button>`).join('')}</div></div></section>`).join('');
+    [...el.children].forEach((sec, i) => {
+      const open = openZone(i); sec.classList.toggle('shut', !open); let mine = 0;
+      sec.querySelectorAll('.tiles button').forEach(b => {
+        const n = +b.dataset.n, s = state(n), l = LV[n - 1]; if (seat && passed(seat, n)) mine++; let k = s.t ? 'coop' : '', say = s.t ? 'ด่านร่วมมือ' : 'ด่านแข่ง';
+        if (s.t) { if (s.done) { k += ' done'; say += ' สำเร็จแล้ว'; } else { if (s.r != null) k += ' hr'; if (s.b != null) k += ' hb'; if (s.r != null || s.b != null) say += ' ทำไปแล้วบางส่วน'; } } else if (s.own) { k = 'own ' + s.own; say = s.own === 'tie' ? 'เสมอ' : `${who(s.own)} ชนะ`; } else if (s.r != null || s.b != null) { const w = s.r != null ? 'red' : 'blue'; k = 'one ' + w; say = `${who(w)} เล่นแล้ว`; }
+        const m = seat ? best(seat, n) : null, h = `<b>${n}</b><span>${l[0]}</span><i>${m == null ? '' : starRow(m)}</i>`; if (b._h !== h) { b._h = h; b.innerHTML = h; } b.className = 'tile ' + k; b.setAttribute('aria-label', `ด่าน ${n} ${l[0]} ${say}`); b.disabled = !open;
+      });
+      $('header p', sec).textContent = open ? `คุณผ่านแล้ว ${mine} จาก 10 ด่าน` : `ผ่านโซนก่อนหน้าให้ครบ ${OPEN} ด่านเพื่อเปิด`;
+    });
+  };
+
+  // ---------- กล่องโต้ตอบ ----------
+  const dlg = $('#dlg'), show = (html, cls = '') => { dlg.className = cls; $('#dbody').innerHTML = html; if (!dlg.open) { ret = document.activeElement; dlg.showModal(); } dlg.scrollTop = 0; };
+  dlg.addEventListener('close', () => { sel = null; ret?.focus?.(); });
+  const lobby = () => {
+    show(`<h2>เลือกฝ่ายของคุณ</h2><p>คนละฝ่าย คนละเวลา แต่แย่งเชือกเส้นเดียวกัน</p><div class="seats">${SEATS.map(s => `<button type="button" class="seat ${s}" data-seat="${s}">${avatar(P[s] || dflt[s], '#fff', 92)}<b>${esc(P[s]?.name || 'ฝ่าย' + TH[s])}</b><span>${P[s] ? 'เล่นต่อ' : 'ที่ว่าง'}</span></button>`).join('')}</div>`);
+  };
+  let draft = { look: 0, name: '' };
+  const signup = s => {
+    draft = { look: dflt[s].look, name: draft.name, s }; show(`<h2>สร้างตัวละครฝ่าย${TH[s]}</h2><form id="join"><label for="nm">ชื่อที่อีกฝ่ายจะเห็น</label><input id="nm" maxlength="16" autocomplete="nickname" required value="${esc(draft.name)}"><div class="looks" role="group" aria-label="หน้าตา">${[0, 1, 2, 3].map(i => `<button type="button" data-look="${i}" aria-pressed="${i === draft.look}" aria-label="หน้าตาแบบที่ ${i + 1}">${avatar({ look: i, hat: 'none' }, COL[s], 60)}</button>`).join('')}</div><p class="err" id="err" role="alert"></p><button class="cta" type="submit">เข้าเกม</button></form>`);
+  };
+  const take = async s => { // ใช้ lease กันสองคนแย่งที่เดียวกัน
+    const me = norm({ name: draft.name, look: draft.look, hat: 'none', u: Date.now() }), err = m => { $('#err').textContent = m; }; if (!me) return err('ใส่ชื่อก่อนเข้าเกม');
+    if (mode === 'online') {
+      try { const ref = db.doc('players/' + s), id = Math.random().toString(36).slice(2), r = await ref.acquire({ holder: id, ttlMs: 5000 }); if (!r.acquired) return err('มีคนกำลังเลือกฝ่ายนี้อยู่ รอสักครู่แล้วกดอีกครั้ง'); const now = await ref.get(); if (norm(now.data())) { P[s] = norm(now.data()); render(); return err(`${P[s].name} เข้าฝ่ายนี้ไปแล้ว เลือกอีกฝ่ายได้`); } }
+      catch (e) { if (e?.code !== 'invalid_argument') return err('ติดต่อเกมร่วมไม่ได้ กดเข้าเกมอีกครั้ง'); }
+    }
+    P[s] = me; sit(s); save();
+  };
+  const sit = s => { seat = s; store.set({ seat: s }); dlg.close(); render(); };
+
+  const HOWCO = { sum: `ด่านร่วม: รวมคะแนนดีที่สุดของสองคนให้ถึง ${SUM_TARGET}`, split: 'ด่านร่วม: แบ่งหน้าที่กัน ผ่านส่วนของตัวเองครบทั้งสองคนจึงสำเร็จ', clue: 'ด่านร่วม: ผ่านแล้วได้รหัสครึ่งหนึ่ง คุยกันแล้วเอามาเปิดล็อก' };
+  const task = (n, s) => { const [, , eng, p, co] = LV[n - 1]; return co === 'split' ? { eng: p[s][0], p: p[s][1], role: p[s][2] } : { eng, p }; };
+  const level = n => {
+    if (!seat) return lobby(); if (!openZone(Math.floor((n - 1) / 10))) return; sel = n; use = {}; const l = LV[n - 1], s = state(n), o = other(seat), t = task(n, seat), m = best(seat, n), y = best(o, n), mud = P[o] && P[o].used.prank > P[seat].hit; let co = '';
+    if (s.t === 'sum') { const sum = (s.r || 0) + (s.b || 0); co = `<div class="sum2"><i style="width:${(s.r || 0) / SUM_TARGET * 100}%"></i><i class="b" style="width:${Math.min(100 - (s.r || 0) / SUM_TARGET * 100, (s.b || 0) / SUM_TARGET * 100)}%"></i></div><p>${s.done ? 'สำเร็จแล้ว ' : ''}รวม ${sum} จากเป้า ${SUM_TARGET}</p>`; }
+    if (s.t === 'split') co = `<ul class="roles">${SEATS.map(q => `<li class="${q}"><b>${esc(who(q))}</b> ${l[3][q][2]}<em>${passed(q, n) ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ'}</em></li>`).join('')}</ul>`;
+    if (s.t === 'clue') { const c = code(n), half = seat === 'red' ? [c[0], c[1], '?', '?'] : ['?', '?', c[2], c[3]]; co = `<div class="code">${(s.done ? c : passed(seat, n) ? half : ['?', '?', '?', '?']).map(x => `<b>${x}</b>`).join('')}</div>` + (s.done ? '<p>เปิดล็อกสำเร็จแล้ว</p>' : passed(seat, n) ? (passed(o, n) ? `<form id="unlock"><label for="cd">ถามอีกครึ่งจาก ${esc(who(o))} แล้วใส่รหัส 4 หลัก</label><div class="row"><input id="cd" inputmode="numeric" maxlength="4" autocomplete="off"><button class="cta" type="submit">เปิดล็อก</button></div><p class="err" id="err" role="alert"></p></form>` : `<p>นี่คือครึ่งของคุณ รอ ${esc(who(o))} เล่นให้ผ่านเพื่อเอาอีกครึ่ง</p>`) : ''); }
+    show(`<div class="lv" style="--sky:${ZONES[Math.floor((n - 1) / 10)][1]}">${svg(lvIcon(n, seat), 96)}<div><h2>ด่าน ${n} ${l[0]}</h2><p>${l[1]}</p></div></div>${s.t ? `<p class="co">${HOWCO[s.t]}</p>${co}` : `<div class="vs"><div class="${seat}"><span>คุณ</span><b>${m ?? '–'}</b></div><div class="${o}"><span>${esc(who(o))}</span><b>${y ?? '–'}</b></div></div>`}
+      <h3>${t.role ? 'หน้าที่ของคุณ: ' + t.role : 'วิธีเล่น'}</h3><p>${E[t.eng].how} ได้ ${PASS} คะแนนขึ้นไปถือว่าผ่าน</p>${mud ? `<p class="mudnote">${svg('prank', 30)} ${esc(who(o))} ส่งโคลนมาป่วนรอบนี้</p>` : ''}
+      <div class="items">${['clock', 'star'].filter(k => have(seat, k)).map(k => `<button type="button" data-use="${k}" aria-pressed="false">${svg(k, 30)}ใช้${ITEMS[k][0]} (มี ${have(seat, k)})</button>`).join('')}</div><button class="cta wide" id="start" type="button">${m == null ? 'เริ่มเล่น' : 'เล่นอีกครั้ง'}</button>`, 'level');
+  };
+  const ICON = { shoot: 'target', aim: 'target', whack: 'hammer', dash: 'shoe', run: 'shoe', math: 'pencil', quiz: 'bulb', pipes: 'bottle', lights: 'bulb', maze: 'star', order: 'pencil', steps: 'book', lock: 'lock', phone: 'phone', budget: 'basket', cash: 'coin', jugs: 'bottle', hanoi: 'plate', slide: 'key', path: 'rock', scale: 'basket', clock: 'clock', penalty: 'football', pong: 'pingpong', simon: 'heart' };
+  const lvIcon = (n, s) => { const { eng, p } = task(n, s); return p.icon || p.ball || p.good?.[0] || (ICON[eng] === 'heart' ? p.icons[0] : ICON[eng]) || p.icons?.[0] || 'star'; };
+
+  const start = () => {
+    const n = sel, me = P[seat], o = other(seat), t = task(n, seat), z = ZONES[Math.floor((n - 1) / 10)], a = me.res[n]?.a || 0, mud = P[o] && P[o].used.prank > me.hit, flags = { ...use }; dlg.close();
+    if (mud) me.hit++; for (const k in flags) if (flags[k]) me.used[k]++; const r = me.res[n] ||= { s: 0, a: 0, c: 0 }, fresh = a === 0; r.a = a + 1; save();
+    $('#ltitle').textContent = `ด่าน ${n} ${LV[n - 1][0]}`; $('#play').hidden = false; document.body.classList.add('playing'); $('#play').style.setProperty('--sky', z[1]); $('#play').style.setProperty('--me', COL[seat]);
+    Stage.play({ eng: t.eng, p: t.p, seed: n * 1009 + a * 7, me, col: COL[seat], zone: z, mud, more: flags.clock, end: s => { $('#play').hidden = true; document.body.classList.remove('playing'); if (s == null) return level(n); if (flags.star) s = Math.min(1000, Math.round(s * 1.1)); done(n, s, fresh); } });
+  };
+  const done = (n, s, fresh) => {
+    const before = state(n), old = fresh ? 0 : best(seat, n), o = other(seat), c0 = xp(seat), r = P[seat].res[n]; r.s = Math.max(r.s, s); save(); const st = state(n), c1 = xp(seat), y = best(o, n); Sound.play(s >= PASS ? 'win' : 'bad'); sel = n; let m;
+    if (st.t) m = st.done ? (before.done ? 'ด่านร่วมนี้สำเร็จแล้ว' : 'ภารกิจร่วมสำเร็จ ทั้งคู่ได้โบนัส') : st.t === 'sum' ? `รวมกันได้ ${(st.r || 0) + (st.b || 0)} ขาดอีก ${SUM_TARGET - (st.r || 0) - (st.b || 0)}` : s < PASS && !passed(seat, n) ? `ต้องได้ ${PASS} คะแนนจึงจะผ่าน` : st.t === 'clue' ? (passed(o, n) ? 'ได้รหัสครึ่งหนึ่งแล้ว ไปเปิดล็อกกันเลย' : 'ได้รหัสครึ่งหนึ่งแล้ว รออีกฝ่าย') : `ส่วนของคุณเสร็จแล้ว รอ ${esc(who(o))}`;
+    else m = y == null ? `ตั้งคะแนนไว้ให้ ${esc(who(o))} มาโค่นแล้ว` : r.s > y ? `ชนะ ${esc(who(o))} อยู่ ${r.s - y} คะแนน` : r.s === y ? 'คะแนนเท่ากันพอดี' : `ยังแพ้ ${esc(who(o))} อีก ${y - r.s} คะแนน`;
+    let nx = 0; for (let i = 1; i < 100 && !nx; i++) { const k = (n - 1 + i) % 100 + 1; if (openZone(Math.floor((k - 1) / 10)) && !passed(seat, k)) nx = k; }
+    show(`<div class="res ${seat}"><div class="big3">${starRow(s, 52)}</div><b class="score">${s}</b><p>${s >= PASS ? 'ผ่านด่าน' : 'ยังไม่ผ่าน ลองใหม่ได้ไม่จำกัด'}${old && s <= old ? ` คะแนนดีที่สุดของคุณคือ ${old}` : ''}</p></div><p class="m">${m}</p>${c1.c > c0.c || c1.lv > c0.lv ? `<p class="gain">${c1.c > c0.c ? svg('coin', 30) + ' ได้ ' + (c1.c - c0.c) + ' เหรียญ' : ''}${c1.lv > c0.lv ? ' ขึ้นเป็นเลเวล ' + c1.lv : ''}</p>` : ''}
+      <div class="row"><button type="button" data-n="${n}">${st.t === 'clue' && passed(seat, n) ? 'ดูรหัส' : 'เล่นซ้ำ'}</button>${nx ? `<button type="button" class="cta" data-n="${nx}">ไปด่าน ${nx}</button>` : ''}</div>`, 'result');
+  };
+  const shop = () => {
+    if (!seat) return lobby(); const c = coins(seat), me = P[seat];
+    show(`<h2>ร้านค้าท้ายซอย</h2><p>มี ${c} เหรียญ ได้เพิ่มจากดาวและด่านร่วม</p><div class="shoplist">${Object.entries(ITEMS).map(([k, [n, p, d]]) => `<div>${svg(k, 48)}<span><b>${n}</b>${d}<small>มีอยู่ ${have(seat, k)} ชิ้น</small></span><span class="acts"><button type="button" data-buy="${k}" ${c < p ? 'disabled' : ''}>ซื้อ ${p}</button>${k === 'prank' ? `<button type="button" id="throw" ${have(seat, k) && P[other(seat)] ? '' : 'disabled'}>สาดเลย</button>` : ''}</span></div>`).join('')}</div><h3>หมวก</h3><div class="hats">${Object.entries(HATS).map(([k, [n, p]]) => { const own = k === 'none' || me.hats.includes(k); return `<button type="button" data-hat="${k}" aria-pressed="${me.hat === k}" ${!own && c < p ? 'disabled' : ''}>${avatar({ look: me.look, hat: k }, COL[seat], 58)}<b>${n}</b><small>${me.hat === k ? 'ใส่อยู่' : own ? 'ใส่' : p + ' เหรียญ'}</small></button>`; }).join('')}</div>`);
+  };
+  const pack = () => 'QD1.' + btoa(unescape(encodeURIComponent(JSON.stringify({ seat, d: P[seat] }))));
+  const settings = () => {
+    show(`<h2>ตั้งค่า</h2><p>${mode === 'online' && !denied ? 'ผลบันทึกในเกมร่วมอัตโนมัติ อีกฝ่ายเห็นได้เมื่อเปิดหน้านี้' : 'ผลเก็บอยู่ในเบราว์เซอร์เครื่องนี้ เล่นสลับกันในเครื่องเดียว หรือแลกรหัสผลกับอีกเครื่อง'}</p><div class="row"><button type="button" id="seatbtn">เปลี่ยนฝ่าย</button></div>
+    ${seat && (mode === 'local' || denied) ? `<h3>ส่งผลให้อีกเครื่อง</h3><p>คัดลอกรหัสนี้ส่งทางแชต แล้วให้อีกฝ่ายวางในช่องรับผล</p><textarea id="out" readonly rows="3" aria-label="รหัสผลของคุณ">${pack()}</textarea><div class="row"><button type="button" id="copy">คัดลอกรหัสผล</button></div><h3>รับผลจากอีกฝ่าย</h3><textarea id="inp" rows="3" aria-label="วางรหัสผลของอีกฝ่าย"></textarea><div class="row"><button type="button" class="cta" id="load">รับผล</button></div>` : ''}<p class="err" id="err" role="status"></p>
+    <h3>เริ่มเกมใหม่ทั้งหมด</h3><p>ลบผลของทั้งสองฝ่าย กู้คืนไม่ได้</p><div class="row"><button type="button" id="wipe" class="danger">ลบแล้วเริ่มใหม่</button></div>`);
+  };
+
+  // ---------- เหตุการณ์ ----------
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+    if (d.n) return level(+d.n); if (d.seat) return P[d.seat] ? sit(d.seat) : signup(d.seat);
+    if (d.look) { draft.look = +d.look; document.querySelectorAll('[data-look]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+    if (d.use) { use[d.use] = !use[d.use]; b.setAttribute('aria-pressed', use[d.use]); return; }
+    if (d.buy) { if (coins(seat) >= ITEMS[d.buy][1]) { P[seat].buy[d.buy]++; save(); shop(); $(`[data-buy=${d.buy}]`)?.focus(); } return; }
+    if (d.hat) { const me = P[seat]; if (d.hat !== 'none' && !me.hats.includes(d.hat)) { if (coins(seat) < HATS[d.hat][1]) return; me.hats.push(d.hat); } me.hat = d.hat; save(); shop(); return; }
+    switch (b.id) {
+      case 'pick': case 'me': case 'seatbtn': return b.id === 'me' && seat ? settings() : lobby(); case 'solo': return goLocal(); case 'start': return start(); case 'coin': return shop(); case 'x': return dlg.close(); case 'quit': return Stage.cur?.quit();
+      case 'throw': P[seat].used.prank++; save(); return shop();
+      case 'swap': seat = other(seat); if (!P[seat]) { const s = seat; seat = other(s); return signup(s); } store.set({ seat }); return render();
+      case 'snd': Sound.on = !Sound.on; store.set({ mute: !Sound.on }); return snd();
+      case 'copy': try { await navigator.clipboard.writeText($('#out').value); $('#err').textContent = 'คัดลอกแล้ว'; } catch { $('#out').select(); $('#err').textContent = 'คัดลอกอัตโนมัติไม่ได้ รหัสถูกเลือกไว้แล้ว กดคัดลอกเอง'; } return;
+      case 'load': try { const v = JSON.parse(decodeURIComponent(escape(atob($('#inp').value.trim().replace(/^QD1\./, ''))))), q = norm(v.d); if (!q || !SEATS.includes(v.seat)) throw 0; if (v.seat === seat) { $('#err').textContent = 'รหัสนี้เป็นของฝ่ายเดียวกับคุณ ให้อีกฝ่ายเลือกคนละสี'; return; } P[v.seat] = join(P[v.seat], q); if (mode === 'local') store.set({ red: P.red, blue: P.blue }); render(); $('#err').textContent = `รับผลของ ${q.name} แล้ว`; } catch { $('#err').textContent = 'อ่านรหัสไม่ได้ ตรวจว่าคัดลอกมาครบตั้งแต่ QD1'; } return;
+      case 'wipe': if (b.dataset.sure) { try { if (mode === 'online') { for (const s of SEATS) await db.doc('players/' + s).delete(); } } catch { $('#err').textContent = 'ลบไม่สำเร็จ ลองอีกครั้ง'; return; } P = { red: null, blue: null }; seat = null; pend = dirty = false; store.set({ red: null, blue: null, mine: null, pend: false, seat: null }); render(); return lobby(); } b.dataset.sure = 1; b.textContent = 'กดอีกครั้งเพื่อยืนยันการลบ'; return;
+    }
+  });
+  document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'join') { draft.name = $('#nm').value.trim(); take(draft.s); } if (e.target.id === 'unlock') { const n = sel; if ($('#cd').value.trim() === code(n).join('')) { P[seat].res[n].c = 1; save(); Sound.play('win'); level(n); } else { Sound.play('bad'); $('#err').textContent = 'รหัสยังไม่ถูก ถามอีกฝ่ายดูอีกที'; } } });
+  const snd = () => { $('#snd').innerHTML = svg(Sound.on ? 'speaker' : 'mute', 28); $('#snd').setAttribute('aria-label', Sound.on ? 'ปิดเสียง' : 'เปิดเสียง'); };
+  Sound.on = !store.get().mute; snd(); render();
+  if (window.claude?.use) { const t = setTimeout(() => { if (mode === 'wait') { late = true; note('กำลังเชื่อมเกมร่วม ใช้เวลานานกว่าปกติ'); render(); } }, 10000); window.claude.use('db').then(d => { clearTimeout(t); if (mode !== 'wait') return; late = false; note(''); d ? goOnline(d) : goLocal(); }, () => { if (mode === 'wait') goLocal(); }); } else goLocal();
+  window.QD = { level, start, state, get P() { return P; } };
+}
