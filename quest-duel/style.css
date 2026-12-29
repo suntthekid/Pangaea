@@ -124,3 +124,7 @@ textarea{font-size:16px;resize:vertical}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 .send{background:var(--green);color:#fff;font-weight:600;font-size:17px;min-height:54px}.send:hover:not(:disabled){background:var(--ink)}#todo .send{flex:1 1 100%;max-width:520px}#todo:has(.job) .send{margin-inline:auto}#dbody>.send{width:100%;margin-top:10px}
 #todo .rnd{flex:1 1 100%;max-width:520px;min-height:54px;font-size:17px}#todo:has(.job) .rnd{margin-inline:auto}#dbody .row{flex-wrap:wrap}#dbody .row .cta{flex:1 1 100%;order:-1}
+#todo .rnd,#todo .book{flex:1 1 150px;max-width:254px;min-height:54px;font-size:17px;margin-inline:0!important}
+@media(min-width:561px){#todo:has(.job) .rnd{margin-left:calc(50% - 260px)!important}#todo:has(.job) .book{margin-right:calc(50% - 260px)!important}}
+.stat{width:100%;border-collapse:collapse;margin-top:14px;table-layout:fixed}.stat th,.stat td{padding:8px 10px;border-bottom:2px solid var(--ink);text-align:right;overflow-wrap:anywhere}.stat tbody th{text-align:left;font-weight:500}.stat td{font-size:20px;font-weight:600}.stat thead .red,.stat thead .blue{background:var(--c);color:#fff}
+.hist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}.hist li{display:flex;gap:12px;align-items:center}.hist b{flex:none;width:62px;text-align:center;padding:6px 0;border-radius:10px;color:#fff;background:var(--c);font-size:18px}.hist small{display:block}

@@ -43,10 +43,31 @@
     catch (e) { if (e?.code === 'invalid_argument') { denied = true; note('บันทึกขึ้นเกมร่วมไม่ได้ ผลเก็บอยู่ในเครื่องนี้ กดรูปตัวละครมุมขวาบนเพื่อคัดลอกรหัสผลส่งให้อีกฝ่าย หรือให้เจ้าของเกมเชิญคุณเป็น Editor'); } else { dirty = true; note('ยังส่งผลขึ้นเกมร่วมไม่ได้ กำลังลองใหม่'); setTimeout(flush, 5000 + Math.random() * 3000); } }
     writing = false; if (dirty && !denied) setTimeout(flush, 400);
   };
+  // ---------- ประวัติทุกรอบ (history/<ฝ่าย>) และแมตช์ที่จบแล้ว (seasons/<เวลา>) ----------
+  let H = { red: [], blue: [] }, past = [], hBusy = false, hDirty = false;
+  const rows = v => (Array.isArray(v) ? v : []).filter(x => x && LV[x.n - 1]).map(x => ({ n: int(x.n, 100), s: int(x.s, 1000), t: int(x.t, 1e15) }));
+  const both = (a, b) => [...new Map([...a, ...b].map(x => [x.t + '-' + x.n, x])).values()].sort((x, y) => y.t - x.t).slice(0, 300);
+  const season = d => d && { at: int(d.at, 1e15), red: String(d.red || '').slice(0, 16), blue: String(d.blue || '').slice(0, 16), w: [0, 1, 2].map(i => int(d.w?.[i], 100)) };
+  const flushH = async () => { if (hBusy || !hDirty) return; hBusy = true; hDirty = false; const s = seat; try { if (s) await db.doc('history/' + s).set({ rounds: H[s].map(x => ({ ...x })) }); } catch { } hBusy = false; if (hDirty) setTimeout(flushH, 400); };
+  const log = (n, s) => { H[seat] = both([{ n, s, t: Date.now() }], H[seat]); if (mode === 'local') store.set({ H }); else if (!denied) { hDirty = true; flushH(); } };
+  const archive = async () => { // เก็บผลก่อนล้าง พร้อมข้อมูลเต็มเผื่อต้องกู้คืน
+    if (!SEATS.some(s => Object.keys(P[s]?.res || {}).length)) return; const c = tally(), d = { at: Date.now(), red: P.red?.name || '', blue: P.blue?.name || '', w: [c.red, c.blue, c.green], full: { red: P.red ? structuredClone(P.red) : null, blue: P.blue ? structuredClone(P.blue) : null } };
+    if (mode === 'online') await db.doc('seasons/' + d.at).set(d); else { past = [season(d), ...past].slice(0, 20); store.set({ past: [d, ...(store.get().past || [])].slice(0, 20) }); }
+  };
+  const when = t => new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const stats = () => {
+    const c = tally(), sum = (s, f) => Object.values(P[s]?.res || {}).reduce((a, x) => a + f(x), 0), R = [['ด่านที่ชนะ', s => c[s]], ['ด่านที่ผ่าน', s => sum(s, x => x.s >= PASS)], ['ได้สามดาว', s => sum(s, x => x.s >= 880)], ['คะแนนรวม', s => sum(s, x => x.s).toLocaleString()], ['รอบที่เล่น', s => sum(s, x => x.a)]];
+    const all = SEATS.flatMap(s => H[s].map(x => ({ ...x, seat: s }))).sort((a, b) => b.t - a.t).slice(0, 15);
+    show(`<h2>สมุดสถิติ</h2><table class="stat"><thead><tr><th></th>${SEATS.map(s => `<th class="${s}">${esc(who(s))}</th>`).join('')}</tr></thead><tbody>${R.map(([n, f]) => `<tr><th>${n}</th><td>${f('red')}</td><td>${f('blue')}</td></tr>`).join('')}</tbody></table>
+      <h3>รอบล่าสุด</h3>${all.length ? `<ul class="hist">${all.map(x => `<li><b class="${x.seat}">${x.s}</b><span>${esc(who(x.seat))} ด่าน ${x.n} ${LV[x.n - 1][0]}<small>${when(x.t)}</small></span></li>`).join('')}</ul>` : '<p>เล่นจบด่านแรกแล้วจะเริ่มบันทึกที่นี่</p>'}
+      <h3>แมตช์ที่ผ่านมา</h3>${past.length ? `<ul class="hist">${past.map(m => `<li><span>${esc(m.red || 'ฝ่ายแดง')} ${m.w[0]} ต่อ ${m.w[1]} ${esc(m.blue || 'ฝ่ายน้ำเงิน')}<small>${when(m.at)} ร่วมมือสำเร็จ ${m.w[2]} ด่าน</small></span></li>`).join('')}</ul>` : '<p>เมื่อเริ่มเกมใหม่ ผลของแมตช์นี้จะถูกเก็บไว้ที่นี่</p>'}`);
+  };
   const note = s => { const e = $('#note'); e.textContent = s; e.hidden = !s; };
-  const goLocal = () => { mode = 'local'; const s = store.get(); P.red = norm(s.red); P.blue = norm(s.blue); seat = SEATS.includes(s.seat) && P[s.seat] ? s.seat : null; note(''); render(); if (!seat && !location.hash.startsWith('#r=')) lobby(); fromHash(); };
+  const goLocal = () => { mode = 'local'; const s = store.get(); P.red = norm(s.red); P.blue = norm(s.blue); SEATS.forEach(k => { H[k] = rows(s.H?.[k]); }); past = (s.past || []).map(season).filter(Boolean); seat = SEATS.includes(s.seat) && P[s.seat] ? s.seat : null; note(''); render(); if (!seat && !location.hash.startsWith('#r=')) lobby(); fromHash(); };
   const goOnline = d => {
     db = d; mode = 'online'; const saved = store.get(); pend = !!saved.pend; const mine = pend ? norm(saved.mine) : null; const timer = setTimeout(() => { if (mode === 'online' && !(loaded.red && loaded.blue)) { late = true; note('ยังติดต่อที่เก็บผลไม่ได้ กำลังลองต่อ'); render(); } }, 10000);
+    db.collection('history').onSnapshot(q => { const at = {}; q.docs.forEach(d => { at[d.id] = rows(d.data()?.rounds); }); SEATS.forEach(s => { H[s] = s === seat && (hBusy || hDirty) ? both(at[s] || [], H[s]) : at[s] || []; }); }, () => { });
+    db.collection('seasons').orderBy('at', 'desc').limit(20).onSnapshot(q => { past = q.docs.map(d => season(d.data())).filter(Boolean); }, () => { });
     SEATS.forEach(s => db.doc('players/' + s).onSnapshot(snap => {
       if (!snap.exists && snap.metadata.fromCache) return; const first = !loaded[s]; let v = snap.exists ? norm(snap.data()) : null; if (first && mine && saved.mineSeat === s) { v = join(v, mine); }
       const own = s === seat; if (own && (pend || writing || dirty) && P[s]) v = join(v, P[s]); P[s] = v; loaded[s] = true;
@@ -79,7 +100,7 @@
       if (!openZone(Math.floor((n - 1) / 10))) break; const s = state(n), m = best(seat, n), y = best(o, n); if (!next && !passed(seat, n)) next = n; if (L.length > 5) continue;
       if (s.t && !s.done && y != null) { if (s.t === 'clue' && passed(seat, n) && passed(o, n)) L.unshift([n, 'g', 'ได้รหัสครบสองครึ่งแล้ว ไปเปิดล็อก']); else if (s.t === 'sum' ? m == null || m <= y : passed(o, n) && !passed(seat, n)) L.unshift([n, 'g', `${esc(who(o))} ทำส่วนของเขาแล้ว รอคุณ`]); } else if (!s.t && y != null && y > (m ?? 0) && n !== next) L.push([n, o, m == null ? `${esc(who(o))} ทำไว้ ${y} มาโค่นเลย` : `แพ้อยู่ ${y - m} คะแนน`]);
     }
-    e.innerHTML = (next ? `${go(next)} class="cta">${best(seat, next) == null ? 'เล่น' : 'แก้มือ'}ด่าน ${next} ${LV[next - 1][0]}</button>` : '') + '<button type="button" class="rnd">สุ่มด่านให้หน่อย</button>' + L.slice(0, 4).map(([n, k, s]) => `${go(n)} class="job ${k}"><b>${n}</b><span>${LV[n - 1][0]}<small>${s}</small></span></button>`).join('') + sendBtn();
+    e.innerHTML = (next ? `${go(next)} class="cta">${best(seat, next) == null ? 'เล่น' : 'แก้มือ'}ด่าน ${next} ${LV[next - 1][0]}</button>` : '') + '<button type="button" class="rnd">สุ่มด่านให้หน่อย</button><button type="button" class="book">สมุดสถิติ</button>' + L.slice(0, 4).map(([n, k, s]) => `${go(n)} class="job ${k}"><b>${n}</b><span>${LV[n - 1][0]}<small>${s}</small></span></button>`).join('') + sendBtn();
   };
   const sendBtn = () => WEB && mode === 'local' && seat ? `<button type="button" id="send" class="send">${P[other(seat)] ? 'ส่งลิงก์ผลให้ ' + esc(who(other(seat))) : 'ส่งลิงก์ชวนเพื่อนมาแข่ง'}</button>` : '';
   const zones = () => {
@@ -136,7 +157,7 @@
     Stage.play({ eng: t.eng, p: t.p, seed: crypto.getRandomValues(new Uint32Array(1))[0] | 0, me, col: COL[seat], zone: z, mud, more: flags.clock, end: s => { $('#play').hidden = true; document.body.classList.remove('playing'); if (s == null) return level(n); if (flags.star) s = Math.min(1000, Math.round(s * 1.1)); done(n, s, fresh); } });
   };
   const done = (n, s, fresh) => {
-    const before = state(n), old = fresh ? 0 : best(seat, n), o = other(seat), c0 = xp(seat), r = P[seat].res[n]; r.s = Math.max(r.s, s); save(); const st = state(n), c1 = xp(seat), y = best(o, n); Sound.play(s >= PASS ? 'win' : 'bad'); sel = n; let m;
+    const before = state(n), old = fresh ? 0 : best(seat, n), o = other(seat), c0 = xp(seat), r = P[seat].res[n]; r.s = Math.max(r.s, s); save(); log(n, s); const st = state(n), c1 = xp(seat), y = best(o, n); Sound.play(s >= PASS ? 'win' : 'bad'); sel = n; let m;
     if (st.t) m = st.done ? (before.done ? 'ด่านร่วมนี้สำเร็จแล้ว' : 'ภารกิจร่วมสำเร็จ ทั้งคู่ได้โบนัส') : st.t === 'sum' ? `รวมกันได้ ${(st.r || 0) + (st.b || 0)} ขาดอีก ${SUM_TARGET - (st.r || 0) - (st.b || 0)}` : s < PASS && !passed(seat, n) ? `ต้องได้ ${PASS} คะแนนจึงจะผ่าน` : st.t === 'clue' ? (passed(o, n) ? 'ได้รหัสครึ่งหนึ่งแล้ว ไปเปิดล็อกกันเลย' : 'ได้รหัสครึ่งหนึ่งแล้ว รออีกฝ่าย') : `ส่วนของคุณเสร็จแล้ว รอ ${esc(who(o))}`;
     else m = y == null ? `ตั้งคะแนนไว้ให้ ${esc(who(o))} มาโค่นแล้ว` : r.s > y ? `ชนะ ${esc(who(o))} อยู่ ${r.s - y} คะแนน` : r.s === y ? 'คะแนนเท่ากันพอดี' : `ยังแพ้ ${esc(who(o))} อีก ${y - r.s} คะแนน`;
     let nx = 0; for (let i = 1; i < 100 && !nx; i++) { const k = (n - 1 + i) % 100 + 1; if (openZone(Math.floor((k - 1) / 10)) && !passed(seat, k)) nx = k; }
@@ -170,12 +191,13 @@
   const settings = () => {
     show(`<h2>ตั้งค่า</h2><p>${mode === 'online' && !denied ? 'ผลบันทึกในเกมร่วมอัตโนมัติ อีกฝ่ายเห็นได้เมื่อเปิดหน้านี้' : 'ผลเก็บอยู่ในเบราว์เซอร์เครื่องนี้ เล่นสลับกันในเครื่องเดียว หรือส่งผลไปอีกเครื่องด้านล่าง'}</p><div class="row"><button type="button" id="seatbtn">เปลี่ยนฝ่าย</button></div>
     ${seat ? `<h3>ส่งผลให้อีกเครื่อง</h3><p>${WEB ? 'ส่งลิงก์นี้ทางแชต อีกฝ่ายเปิดแล้วคะแนนเข้าเอง' : 'คัดลอกรหัสนี้ส่งทางแชต แล้วให้อีกฝ่ายวางในช่องรับผล'}</p><textarea id="out" readonly rows="3" aria-label="ผลของคุณ">${link()}</textarea><div class="row"><button type="button" class="cta" id="copy">${WEB ? 'ส่งลิงก์ผล' : 'คัดลอกรหัสผล'}</button></div><h3>รับผลจากอีกฝ่าย</h3><textarea id="inp" rows="3" aria-label="วางลิงก์หรือรหัสผลของอีกฝ่าย"></textarea><div class="row"><button type="button" id="load">รับผล</button></div>` : ''}<p class="err" id="err" role="status"></p>
-    <h3>เริ่มเกมใหม่ทั้งหมด</h3><p>ลบผลของทั้งสองฝ่าย กู้คืนไม่ได้</p><div class="row"><button type="button" id="wipe" class="danger">ลบแล้วเริ่มใหม่</button></div>`);
+    <h3>เริ่มเกมใหม่ทั้งหมด</h3><p>ล้างคะแนนของทั้งสองฝ่ายแล้วเริ่มจากด่าน 1 ผลแมตช์นี้จะเก็บไว้ในสมุดสถิติ</p><div class="row"><button type="button" id="wipe" class="danger">เริ่มเกมใหม่</button></div>`);
   };
 
   // ---------- เหตุการณ์ ----------
   document.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+    if (b.classList.contains('book')) return stats();
     if (d.again) { sel = +d.again; use = {}; return start(); }
     if (b.classList.contains('rnd')) { const L = []; for (let n = 1; n <= 100; n++) if (n !== sel && openZone(Math.floor((n - 1) / 10))) L.push(n); return level(L[Math.floor(Math.random() * L.length)]); }
     if (d.n) return level(+d.n); if (d.seat) return P[d.seat] ? sit(d.seat) : signup(d.seat);
@@ -190,7 +212,7 @@
       case 'snd': Sound.on = !Sound.on; store.set({ mute: !Sound.on }); return snd();
       case 'copy': case 'send': return share();
       case 'load': { const e = receive($('#inp').value); if (seat || e) $('#err').textContent = e || 'รับผลแล้ว'; return; }
-      case 'wipe': if (b.dataset.sure) { try { if (mode === 'online') { for (const s of SEATS) await db.doc('players/' + s).delete(); } } catch { $('#err').textContent = 'ลบไม่สำเร็จ ลองอีกครั้ง'; return; } P = { red: null, blue: null }; seat = null; pend = dirty = false; store.set({ red: null, blue: null, mine: null, pend: false, seat: null }); render(); return lobby(); } b.dataset.sure = 1; b.textContent = 'กดอีกครั้งเพื่อยืนยันการลบ'; return;
+      case 'wipe': if (b.dataset.sure) { try { await archive(); if (mode === 'online') for (const s of SEATS) { await db.doc('players/' + s).delete(); await db.doc('history/' + s).delete(); } } catch { $('#err').textContent = 'ลบไม่สำเร็จ ลองอีกครั้ง'; return; } P = { red: null, blue: null }; H = { red: [], blue: [] }; seat = null; pend = dirty = hDirty = false; store.set({ H: null, red: null, blue: null, mine: null, pend: false, seat: null }); render(); return lobby(); } b.dataset.sure = 1; b.textContent = 'กดอีกครั้งเพื่อยืนยัน'; return;
     }
   });
   document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'join') { draft.name = $('#nm').value.trim(); take(draft.s); } if (e.target.id === 'unlock') { const n = sel; if ($('#cd').value.trim() === code(n).join('')) { P[seat].res[n].c = 1; save(); Sound.play('win'); level(n); } else { Sound.play('bad'); $('#err').textContent = 'รหัสยังไม่ถูก ถามอีกฝ่ายดูอีกที'; } } });
