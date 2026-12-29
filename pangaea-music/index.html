@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pangaea แต่งเพลง</title>
+<meta name="claude:search" content="เครื่องมือแต่งเพลงบนเว็บ มีเนื้อร้องไทยและอังกฤษ ทำนอง จังหวะ คอร์ด และเครื่องดนตรีจากทั่วโลกบนแผนที่มหาทวีปแพนเจีย เลือกวง แก้โน้ตด้วยการลาก ฟังเสียงสังเคราะห์สด แล้วบันทึกเป็น WAV หรือ MIDI. Music maker, song generator, songwriting studio, world instruments, lyrics, melody, beat maker.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Chonburi&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap head">
+    <h1>Pangaea แต่งเพลง</h1>
+    <form id="ai" hidden>
+      <label for="ask">อยากได้เพลงแบบไหน</label>
+      <input id="ask" maxlength="300" placeholder="เช่น เพลงให้เพื่อนที่ย้ายประเทศ อบอุ่น มีซอกับโครา">
+      <button class="pri" type="submit" id="aiAll">ให้ Claude แต่งทั้งเพลง</button>
+      <button type="button" id="aiLyr">แต่งเฉพาะเนื้อ</button>
+    </form>
+    <div class="row"><button id="rand">สุ่มเพลงใหม่</button><button id="undo" title="ย้อนกลับ (Ctrl+Z)">ย้อนกลับ</button><button id="redo" title="ทำซ้ำ (Ctrl+Shift+Z)">ทำซ้ำ</button></div>
+    <p id="msg" role="status"></p>
+  </div>
+</header>
+<main>
+<section class="sea" aria-label="เลือกเครื่องดนตรี">
+  <div class="wrap world">
+    <div class="mapcol">
+      <svg id="map" viewBox="70 10 720 610" role="group" aria-label="แผนที่มหาทวีปแพนเจีย แตะทวีปเพื่อดูเครื่องดนตรี"></svg>
+      <div class="picker">
+        <div class="pickhead"><h2 id="regname"></h2><input id="find" type="search" placeholder="ค้นหาเครื่องดนตรีหรือประเทศ" aria-label="ค้นหาเครื่องดนตรี"></div>
+        <ul id="insts"></ul>
+      </div>
+    </div>
+    <div class="band">
+      <div class="bandhead"><h2>วงของเพลงนี้</h2><label>วงสำเร็จรูป <select id="band"></select></label></div>
+      <ol id="tracks"></ol>
+      <button id="addvoice">เพิ่มเสียงร้อง</button>
+    </div>
+  </div>
+</section>
+<section class="wrap words">
+  <div class="lyr">
+    <div class="bandhead"><h2>เนื้อเพลง</h2>
+      <div class="seg" role="group" aria-label="ภาษาที่ร้อง"><button id="lth" data-lang="th">ไทย</button><button id="len" data-lang="en">English</button></div></div>
+    <label class="full">ชื่อเพลง <input id="title" maxlength="80"></label>
+    <label class="full" for="lyrics">หนึ่งบรรทัดคือหนึ่งวรรค ใส่ชื่อท่อนใน [ ] เช่น [ฮุก]</label>
+    <textarea id="lyrics" rows="18" spellcheck="false"></textarea>
+    <div class="row"><label>เนื้อตัวอย่าง <select id="bank"></select></label><button id="trans" hidden></button></div>
+  </div>
+  <div class="mel">
+    <div class="bandhead"><h2>ทำนอง</h2><button id="remel">แต่งทำนองท่อนนี้ใหม่</button></div>
+    <div id="tabs" class="scroll tabs"></div>
+    <div id="chords" class="row"></div>
+    <div id="rolls"></div>
+    <p class="hint">ลากโน้ตขึ้นลงเพื่อเปลี่ยนเสียง ซ้ายขวาเพื่อเลื่อนจังหวะ ลากขอบขวาเพื่อยืด หรือเลือกโน้ตแล้วใช้ปุ่มลูกศร (Shift + ซ้ายขวา ปรับความยาว)</p>
+  </div>
+</section>
+<section class="beat"><div class="wrap">
+  <div class="bandhead"><h2>จังหวะและเสียง</h2></div>
+  <div class="row knobs">
+    <label>จังหวะ <select id="groove"></select></label>
+    <label>บันไดเสียง <select id="scale"></select></label>
+    <label>คีย์ <select id="key"></select></label>
+    <label>ความเร็ว <span><input id="bpm" type="range" min="50" max="180"> <output id="bpmo" for="bpm"></output></span></label>
+  </div>
+  <div class="scroll"><div id="grid"></div></div>
+  <div class="row"><button id="resetbeat">คืนจังหวะเดิม</button></div>
+</div></section>
+<section class="wrap foot">
+  <h2>เก็บเพลง</h2>
+  <div class="row"><button id="wav">บันทึกไฟล์เสียง WAV</button><button id="mid">บันทึก MIDI</button><button id="proj">บันทึกไฟล์งาน</button><label class="btn">เปิดไฟล์งาน<input id="open" type="file" accept=".json,application/json"></label></div>
+  <p class="hint">เสียงทุกชิ้นสังเคราะห์ขึ้นในเบราว์เซอร์ ไม่ใช่เสียงอัดจากเครื่องจริง ส่วนเสียงร้องเป็นเสียงเอื้อนตามสระและวรรณยุกต์ ยังไม่ออกคำชัดเหมือนคน ไฟล์ MIDI มีเนื้อร้องติดไปด้วยและนำไปต่อในโปรแกรมทำเพลงได้ แต่เสียงที่อยู่ระหว่างครึ่งเสียง เช่น บันไดไทยเดิม จะถูกปัดเข้าครึ่งเสียงที่ใกล้ที่สุด</p>
+</section>
+</main>
+<div id="bar"><div class="wrap">
+  <button id="play" class="pri">เล่นเพลง</button>
+  <div id="time" role="slider" tabindex="0" aria-label="ตำแหน่งในเพลง"><div id="segs"></div><i id="head"></i></div>
+  <output id="clock">0:00</output>
+</div></div>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
