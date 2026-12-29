@@ -44,7 +44,7 @@
     writing = false; if (dirty && !denied) setTimeout(flush, 400);
   };
   const note = s => { const e = $('#note'); e.textContent = s; e.hidden = !s; };
-  const goLocal = () => { mode = 'local'; const s = store.get(); P.red = norm(s.red); P.blue = norm(s.blue); seat = SEATS.includes(s.seat) && P[s.seat] ? s.seat : null; note(''); render(); if (!seat) lobby(); };
+  const goLocal = () => { mode = 'local'; const s = store.get(); P.red = norm(s.red); P.blue = norm(s.blue); seat = SEATS.includes(s.seat) && P[s.seat] ? s.seat : null; note(''); render(); if (!seat && !location.hash.startsWith('#r=')) lobby(); fromHash(); };
   const goOnline = d => {
     db = d; mode = 'online'; const saved = store.get(); pend = !!saved.pend; const mine = pend ? norm(saved.mine) : null; const timer = setTimeout(() => { if (mode === 'online' && !(loaded.red && loaded.blue)) { late = true; note('ยังติดต่อที่เก็บผลไม่ได้ กำลังลองต่อ'); render(); } }, 10000);
     SEATS.forEach(s => db.doc('players/' + s).onSnapshot(snap => {
@@ -68,7 +68,7 @@
     $('#green b').textContent = `${c.green}/20`;
     const d = c.red - c.blue, l = d > 0 ? 'red' : 'blue'; let st = !P.red || !P.blue ? 'ชวนอีกคนเข้ามา แล้วเล่นคนละเวลาได้เลย ไม่ต้องออนไลน์พร้อมกัน' : d === 0 ? 'เชือกยังอยู่ตรงกลาง เล่นด่านเดียวกันให้ได้คะแนนมากกว่าเพื่อดึงเชือก' : `${who(l)} ดึงเชือกนำอยู่ ${Math.abs(d)} ด่าน`;
     if (c.both === 80 && c.green === 20) st = d ? `จบครบ 100 ด่าน ${who(l)} เป็นแชมป์` : 'จบครบ 100 ด่าน เสมอกัน เล่นซ้ำเพื่อแย่งด่านคืนได้'; $('#status').textContent = mode === 'wait' ? 'กำลังเปิดเกม' : st;
-    $('#me').innerHTML = seat ? `${avatar(P[seat], COL[seat], 34)}<span>${esc(P[seat].name)}</span>` : 'เลือกฝ่าย'; $('#coin').innerHTML = svg('coin', 26) + (seat ? coins(seat) : 0); $('#swap').hidden = mode !== 'local' || !seat;
+    $('#me').innerHTML = seat ? `${avatar(P[seat], COL[seat], 34)}<span>${esc(P[seat].name)}</span>` : 'เลือกฝ่าย'; $('#coin').innerHTML = svg('coin', 26) + (seat ? coins(seat) : 0); $('#swap').hidden = WEB || mode !== 'local' || !seat;
     todo(); zones();
   };
   const go = n => `<button type="button" data-n="${n}"`;
@@ -79,8 +79,9 @@
       if (!openZone(Math.floor((n - 1) / 10))) break; const s = state(n), m = best(seat, n), y = best(o, n); if (!next && !passed(seat, n)) next = n; if (L.length > 5) continue;
       if (s.t && !s.done && y != null) { if (s.t === 'clue' && passed(seat, n) && passed(o, n)) L.unshift([n, 'g', 'ได้รหัสครบสองครึ่งแล้ว ไปเปิดล็อก']); else if (s.t === 'sum' ? m == null || m <= y : passed(o, n) && !passed(seat, n)) L.unshift([n, 'g', `${esc(who(o))} ทำส่วนของเขาแล้ว รอคุณ`]); } else if (!s.t && y != null && y > (m ?? 0) && n !== next) L.push([n, o, m == null ? `${esc(who(o))} ทำไว้ ${y} มาโค่นเลย` : `แพ้อยู่ ${y - m} คะแนน`]);
     }
-    e.innerHTML = (next ? `${go(next)} class="cta">${best(seat, next) == null ? 'เล่น' : 'แก้มือ'}ด่าน ${next} ${LV[next - 1][0]}</button>` : '') + L.slice(0, 4).map(([n, k, s]) => `${go(n)} class="job ${k}"><b>${n}</b><span>${LV[n - 1][0]}<small>${s}</small></span></button>`).join('');
+    e.innerHTML = (next ? `${go(next)} class="cta">${best(seat, next) == null ? 'เล่น' : 'แก้มือ'}ด่าน ${next} ${LV[next - 1][0]}</button>` : '') + L.slice(0, 4).map(([n, k, s]) => `${go(n)} class="job ${k}"><b>${n}</b><span>${LV[n - 1][0]}<small>${s}</small></span></button>`).join('') + sendBtn();
   };
+  const sendBtn = () => WEB && mode === 'local' && seat ? `<button type="button" id="send" class="send">${P[other(seat)] ? 'ส่งลิงก์ผลให้ ' + esc(who(other(seat))) : 'ส่งลิงก์ชวนเพื่อนมาแข่ง'}</button>` : '';
   const zones = () => {
     const el = $('#zones'); if (!el.children.length) el.innerHTML = ZONES.map((z, i) => `<section class="zone" id="zone-${i + 1}" style="--sky:${z[1]};--soil:${z[2]}"><div class="in"><header><h2>${z[0]}</h2><p></p><div class="props">${z[3].map((n, k) => svg(n, k ? 58 : 92)).join('')}</div></header><div class="tiles">${LV.slice(i * 10, i * 10 + 10).map((l, k) => `${go(i * 10 + k + 1)}></button>`).join('')}</div></div></section>`).join('');
     [...el.children].forEach((sec, i) => {
@@ -96,7 +97,7 @@
 
   // ---------- กล่องโต้ตอบ ----------
   const dlg = $('#dlg'), show = (html, cls = '') => { dlg.className = cls; $('#dbody').innerHTML = html; if (!dlg.open) { ret = document.activeElement; dlg.showModal(); } dlg.scrollTop = 0; };
-  dlg.addEventListener('close', () => { sel = null; ret?.focus?.(); });
+  dlg.addEventListener('close', () => { ret?.focus?.(); });
   const lobby = () => {
     show(`<h2>เลือกฝ่ายของคุณ</h2><p>คนละฝ่าย คนละเวลา แต่แย่งเชือกเส้นเดียวกัน</p><div class="seats">${SEATS.map(s => `<button type="button" class="seat ${s}" data-seat="${s}">${avatar(P[s] || dflt[s], '#fff', 92)}<b>${esc(P[s]?.name || 'ฝ่าย' + TH[s])}</b><span>${P[s] ? 'เล่นต่อ' : 'ที่ว่าง'}</span></button>`).join('')}</div>`);
   };
@@ -140,16 +141,34 @@
     else m = y == null ? `ตั้งคะแนนไว้ให้ ${esc(who(o))} มาโค่นแล้ว` : r.s > y ? `ชนะ ${esc(who(o))} อยู่ ${r.s - y} คะแนน` : r.s === y ? 'คะแนนเท่ากันพอดี' : `ยังแพ้ ${esc(who(o))} อีก ${y - r.s} คะแนน`;
     let nx = 0; for (let i = 1; i < 100 && !nx; i++) { const k = (n - 1 + i) % 100 + 1; if (openZone(Math.floor((k - 1) / 10)) && !passed(seat, k)) nx = k; }
     show(`<div class="res ${seat}"><div class="big3">${starRow(s, 52)}</div><b class="score">${s}</b><p>${s >= PASS ? 'ผ่านด่าน' : 'ยังไม่ผ่าน ลองใหม่ได้ไม่จำกัด'}${old && s <= old ? ` คะแนนดีที่สุดของคุณคือ ${old}` : ''}</p></div><p class="m">${m}</p>${c1.c > c0.c || c1.lv > c0.lv ? `<p class="gain">${c1.c > c0.c ? svg('coin', 30) + ' ได้ ' + (c1.c - c0.c) + ' เหรียญ' : ''}${c1.lv > c0.lv ? ' ขึ้นเป็นเลเวล ' + c1.lv : ''}</p>` : ''}
-      <div class="row"><button type="button" data-n="${n}">${st.t === 'clue' && passed(seat, n) ? 'ดูรหัส' : 'เล่นซ้ำ'}</button>${nx ? `<button type="button" class="cta" data-n="${nx}">ไปด่าน ${nx}</button>` : ''}</div>`, 'result');
+      <div class="row"><button type="button" data-n="${n}">${st.t === 'clue' && passed(seat, n) ? 'ดูรหัส' : 'เล่นซ้ำ'}</button>${nx ? `<button type="button" class="cta" data-n="${nx}">ไปด่าน ${nx}</button>` : ''}</div>${sendBtn()}<p class="err" id="err" role="status"></p>`, 'result');
   };
   const shop = () => {
     if (!seat) return lobby(); const c = coins(seat), me = P[seat];
     show(`<h2>ร้านค้าท้ายซอย</h2><p>มี ${c} เหรียญ ได้เพิ่มจากดาวและด่านร่วม</p><div class="shoplist">${Object.entries(ITEMS).map(([k, [n, p, d]]) => `<div>${svg(k, 48)}<span><b>${n}</b>${d}<small>มีอยู่ ${have(seat, k)} ชิ้น</small></span><span class="acts"><button type="button" data-buy="${k}" ${c < p ? 'disabled' : ''}>ซื้อ ${p}</button>${k === 'prank' ? `<button type="button" id="throw" ${have(seat, k) && P[other(seat)] ? '' : 'disabled'}>สาดเลย</button>` : ''}</span></div>`).join('')}</div><h3>หมวก</h3><div class="hats">${Object.entries(HATS).map(([k, [n, p]]) => { const own = k === 'none' || me.hats.includes(k); return `<button type="button" data-hat="${k}" aria-pressed="${me.hat === k}" ${!own && c < p ? 'disabled' : ''}>${avatar({ look: me.look, hat: k }, COL[seat], 58)}<b>${n}</b><small>${me.hat === k ? 'ใส่อยู่' : own ? 'ใส่' : p + ' เหรียญ'}</small></button>`; }).join('')}</div>`);
   };
-  const pack = () => 'QD1.' + btoa(unescape(encodeURIComponent(JSON.stringify({ seat, d: P[seat] }))));
+  // ลิงก์ผล: เก็บข้อมูลทั้งสองฝ่าย เปิดในเบราว์เซอร์ไหนก็เล่นต่อได้ และรวมซ้ำกี่ครั้งก็ได้ผลเดิม
+  const WEB = /^https?:$/.test(location.protocol) && !window.claude;
+  const slim = d => d && { ...d, res: Array.from({ length: 100 }, (_, i) => { const x = d.res[i + 1]; return x ? [x.s, x.a, x.c].map(v => v.toString(36)).join('.') : ''; }).join(',') };
+  const fat = d => { if (!d) return null; const res = {}; String(d.res || '').split(',').forEach((v, i) => { if (v) { const [a, b, c] = v.split('.').map(q => parseInt(q, 36)); res[i + 1] = { s: a, a: b, c }; } }); return norm({ ...d, res }); };
+  const pack = () => 'QD2.' + btoa(unescape(encodeURIComponent(JSON.stringify({ seat, red: slim(P.red), blue: slim(P.blue) })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const link = () => WEB ? location.origin + location.pathname + '#r=' + pack() : pack();
+  const receive = text => { // คืนข้อความผิดพลาด หรือ '' เมื่อรับผลได้
+    let v; try { v = JSON.parse(decodeURIComponent(escape(atob(/QD2\.([\w-]+)/.exec(text)[1].replace(/-/g, '+').replace(/_/g, '/'))))); v.red = fat(v.red); v.blue = fat(v.blue); if (!SEATS.includes(v.seat) || !v[v.seat]) throw 0; } catch { return 'อ่านผลไม่ได้ ตรวจว่าคัดลอกมาครบทั้งลิงก์'; }
+    for (const s of SEATS) if (v[s] && P[s] && v[s].name !== P[s].name) return `ฝ่าย${TH[s]}ในเครื่องนี้คือ ${P[s].name} แต่ในลิงก์คือ ${v[s].name} จึงยังไม่รวมผล ให้คนหนึ่งเริ่มเกมใหม่ในตั้งค่า แล้วเปิดลิงก์ของอีกคน`;
+    SEATS.forEach(s => { if (mode === 'local' || s !== seat) P[s] = join(P[s], v[s]); }); if (mode === 'local') store.set({ red: P.red, blue: P.blue });
+    if (!seat) { const me = other(v.seat); if (P[me]) { seat = me; store.set({ seat }); } else { render(); signup(me); $('#dbody h2').insertAdjacentHTML('afterend', `<p>${esc(v[v.seat].name)} ชวนคุณแข่ง คุณอยู่ฝ่าย${TH[me]}</p>`); return ''; } }
+    render(); return '';
+  };
+  const share = async b => {
+    const url = link(), say = m => { const e = $('#err'); if (e && dlg.open) e.textContent = m; else note(m); };
+    if (WEB && navigator.share) { try { await navigator.share({ title: 'ศึกร้อยด่าน', text: `${P[seat].name} เล่นแล้ว ตาคุณ!`, url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); say(WEB ? 'คัดลอกลิงก์แล้ว วางส่งในแชตได้เลย' : 'คัดลอกแล้ว'); } catch { settings(); $('#out').select(); say('คัดลอกอัตโนมัติไม่ได้ เลือกข้อความไว้ให้แล้ว กดคัดลอกเอง'); }
+  };
+  const fromHash = () => { const h = location.hash; if (!h.startsWith('#r=')) return; history.replaceState(null, '', location.pathname); const e = receive(h); note(e || (seat ? `รับผลล่าสุดแล้ว คุณเล่นเป็น ${P[seat].name} ฝ่าย${TH[seat]}` : '')); };
   const settings = () => {
-    show(`<h2>ตั้งค่า</h2><p>${mode === 'online' && !denied ? 'ผลบันทึกในเกมร่วมอัตโนมัติ อีกฝ่ายเห็นได้เมื่อเปิดหน้านี้' : 'ผลเก็บอยู่ในเบราว์เซอร์เครื่องนี้ เล่นสลับกันในเครื่องเดียว หรือแลกรหัสผลกับอีกเครื่อง'}</p><div class="row"><button type="button" id="seatbtn">เปลี่ยนฝ่าย</button></div>
-    ${seat && (mode === 'local' || denied) ? `<h3>ส่งผลให้อีกเครื่อง</h3><p>คัดลอกรหัสนี้ส่งทางแชต แล้วให้อีกฝ่ายวางในช่องรับผล</p><textarea id="out" readonly rows="3" aria-label="รหัสผลของคุณ">${pack()}</textarea><div class="row"><button type="button" id="copy">คัดลอกรหัสผล</button></div><h3>รับผลจากอีกฝ่าย</h3><textarea id="inp" rows="3" aria-label="วางรหัสผลของอีกฝ่าย"></textarea><div class="row"><button type="button" class="cta" id="load">รับผล</button></div>` : ''}<p class="err" id="err" role="status"></p>
+    show(`<h2>ตั้งค่า</h2><p>${mode === 'online' && !denied ? 'ผลบันทึกในเกมร่วมอัตโนมัติ อีกฝ่ายเห็นได้เมื่อเปิดหน้านี้' : 'ผลเก็บอยู่ในเบราว์เซอร์เครื่องนี้ เล่นสลับกันในเครื่องเดียว หรือส่งผลไปอีกเครื่องด้านล่าง'}</p><div class="row"><button type="button" id="seatbtn">เปลี่ยนฝ่าย</button></div>
+    ${seat && (mode === 'local' || denied) ? `<h3>ส่งผลให้อีกเครื่อง</h3><p>${WEB ? 'ส่งลิงก์นี้ทางแชต อีกฝ่ายเปิดแล้วคะแนนเข้าเอง' : 'คัดลอกรหัสนี้ส่งทางแชต แล้วให้อีกฝ่ายวางในช่องรับผล'}</p><textarea id="out" readonly rows="3" aria-label="ผลของคุณ">${link()}</textarea><div class="row"><button type="button" class="cta" id="copy">${WEB ? 'ส่งลิงก์ผล' : 'คัดลอกรหัสผล'}</button></div><h3>รับผลจากอีกฝ่าย</h3><textarea id="inp" rows="3" aria-label="วางลิงก์หรือรหัสผลของอีกฝ่าย"></textarea><div class="row"><button type="button" id="load">รับผล</button></div>` : ''}<p class="err" id="err" role="status"></p>
     <h3>เริ่มเกมใหม่ทั้งหมด</h3><p>ลบผลของทั้งสองฝ่าย กู้คืนไม่ได้</p><div class="row"><button type="button" id="wipe" class="danger">ลบแล้วเริ่มใหม่</button></div>`);
   };
 
@@ -166,8 +185,8 @@
       case 'throw': P[seat].used.prank++; save(); return shop();
       case 'swap': seat = other(seat); if (!P[seat]) { const s = seat; seat = other(s); return signup(s); } store.set({ seat }); return render();
       case 'snd': Sound.on = !Sound.on; store.set({ mute: !Sound.on }); return snd();
-      case 'copy': try { await navigator.clipboard.writeText($('#out').value); $('#err').textContent = 'คัดลอกแล้ว'; } catch { $('#out').select(); $('#err').textContent = 'คัดลอกอัตโนมัติไม่ได้ รหัสถูกเลือกไว้แล้ว กดคัดลอกเอง'; } return;
-      case 'load': try { const v = JSON.parse(decodeURIComponent(escape(atob($('#inp').value.trim().replace(/^QD1\./, ''))))), q = norm(v.d); if (!q || !SEATS.includes(v.seat)) throw 0; if (v.seat === seat) { $('#err').textContent = 'รหัสนี้เป็นของฝ่ายเดียวกับคุณ ให้อีกฝ่ายเลือกคนละสี'; return; } P[v.seat] = join(P[v.seat], q); if (mode === 'local') store.set({ red: P.red, blue: P.blue }); render(); $('#err').textContent = `รับผลของ ${q.name} แล้ว`; } catch { $('#err').textContent = 'อ่านรหัสไม่ได้ ตรวจว่าคัดลอกมาครบตั้งแต่ QD1'; } return;
+      case 'copy': case 'send': return share();
+      case 'load': { const e = receive($('#inp').value); if (seat || e) $('#err').textContent = e || 'รับผลแล้ว'; return; }
       case 'wipe': if (b.dataset.sure) { try { if (mode === 'online') { for (const s of SEATS) await db.doc('players/' + s).delete(); } } catch { $('#err').textContent = 'ลบไม่สำเร็จ ลองอีกครั้ง'; return; } P = { red: null, blue: null }; seat = null; pend = dirty = false; store.set({ red: null, blue: null, mine: null, pend: false, seat: null }); render(); return lobby(); } b.dataset.sure = 1; b.textContent = 'กดอีกครั้งเพื่อยืนยันการลบ'; return;
     }
   });
@@ -175,5 +194,6 @@
   const snd = () => { $('#snd').innerHTML = svg(Sound.on ? 'speaker' : 'mute', 28); $('#snd').setAttribute('aria-label', Sound.on ? 'ปิดเสียง' : 'เปิดเสียง'); };
   Sound.on = !store.get().mute; snd(); render();
   if (window.claude?.use) { const t = setTimeout(() => { if (mode === 'wait') { late = true; note('กำลังเชื่อมเกมร่วม ใช้เวลานานกว่าปกติ'); render(); } }, 10000); window.claude.use('db').then(d => { clearTimeout(t); if (mode !== 'wait') return; late = false; note(''); d ? goOnline(d) : goLocal(); }, () => { if (mode === 'wait') goLocal(); }); } else goLocal();
+  addEventListener('hashchange', () => { if (mode === 'local') { dlg.close(); fromHash(); } });
   window.QD = { level, start, state, get P() { return P; } };
 }
