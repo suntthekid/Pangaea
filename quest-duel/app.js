@@ -50,8 +50,9 @@
   const rows = v => (Array.isArray(v) ? v : []).filter(x => x && LV[x.n - 1]).map(x => ({ n: int(x.n, 100), s: int(x.s, 1000), t: int(x.t, 1e15) }));
   const both = (a, b) => [...new Map([...a, ...b].map(x => [x.t + '-' + x.n, x])).values()].sort((x, y) => y.t - x.t).slice(0, 300);
   const season = d => d && { at: int(d.at, 1e15), red: String(d.red || '').slice(0, 16), blue: String(d.blue || '').slice(0, 16), w: [0, 1, 2].map(i => int(d.w?.[i], 100)) };
-  const flushH = async () => { if (hBusy || !hDirty) return; hBusy = true; hDirty = false; const s = seat; try { if (ROOM && s) H[s] = both(rows((await db.latest('history/' + s))?.rounds), H[s]); if (s && seat === s) await db.doc('history/' + s).set({ rounds: H[s].map(x => ({ ...x })) }); } catch { } hBusy = false; if (hDirty) setTimeout(flushH, 400); };
-  const log = (n, s) => { H[seat] = both([{ n, s, t: Date.now() }], H[seat]); if (mode === 'local') store.set({ H }); else if (!denied) { hDirty = true; flushH(); } };
+  const flushH = async () => { if (hBusy || !hDirty) return; hBusy = true; hDirty = false; let wait = 400; const s = seat; try { if (ROOM && s) H[s] = both(rows((await db.latest('history/' + s))?.rounds), H[s]); if (s && seat === s) await db.doc('history/' + s).set({ rounds: H[s].map(x => ({ ...x })) }); if (!hDirty) store.set({ hp: null }); } catch { if (ROOM) { hDirty = true; wait = 6000; } } hBusy = false; if (hDirty) setTimeout(flushH, wait); };
+  const resend = () => { const v = store.get(); if (v.hp && v.hpSeat === seat) { H[seat] = both(rows(v.hp), H[seat]); hDirty = true; flushH(); } }; // รอบที่ยังส่งไม่ทันก่อนปิดหน้า
+  const log = (n, s) => { H[seat] = both([{ n, s, t: Date.now() }], H[seat]); if (mode === 'local') store.set({ H }); else if (!denied) { store.set({ hp: H[seat].slice(0, 60), hpSeat: seat }); hDirty = true; flushH(); } };
   const archive = async () => { // เก็บผลก่อนล้าง พร้อมข้อมูลเต็มเผื่อต้องกู้คืน
     if (!SEATS.some(s => Object.keys(P[s]?.res || {}).length)) return; const c = tally(), d = { at: Date.now(), red: P.red?.name || '', blue: P.blue?.name || '', w: [c.red, c.blue, c.green], full: { red: P.red ? structuredClone(P.red) : null, blue: P.blue ? structuredClone(P.blue) : null } };
     if (mode === 'online') await db.doc('seasons/' + d.at).set(d); else { past = [season(d), ...past].slice(0, 20); store.set({ past: [d, ...(store.get().past || [])].slice(0, 20) }); }
@@ -89,13 +90,13 @@
   const goLocal = () => { mode = 'local'; const s = store.get(); P.red = norm(s.red); P.blue = norm(s.blue); SEATS.forEach(k => { H[k] = rows(s.H?.[k]); }); past = (s.past || []).map(season).filter(Boolean); seat = SEATS.includes(s.seat) && P[s.seat] ? s.seat : null; note(''); render(); if (!seat && !location.hash.startsWith('#r=')) lobby(); fromHash(); };
   const goOnline = d => {
     db = d; mode = 'online'; const saved = store.get(); pend = !!saved.pend; const mine = pend ? norm(saved.mine) : null; const timer = setTimeout(() => { if (mode === 'online' && !(loaded.red && loaded.blue)) { late = true; note('ยังติดต่อที่เก็บผลไม่ได้ กำลังลองต่อ'); render(); } }, 10000);
-    db.collection('history').onSnapshot(q => { const at = {}; q.docs.forEach(d => { at[d.id] = rows(d.data()?.rounds); }); SEATS.forEach(s => { H[s] = s === seat && (hBusy || hDirty) ? both(at[s] || [], H[s]) : at[s] || []; }); }, () => { });
+    db.collection('history').onSnapshot(q => { const at = {}; q.docs.forEach(d => { at[d.id] = rows(d.data()?.rounds); }); SEATS.forEach(s => { H[s] = s === seat && (hBusy || hDirty) ? both(at[s] || [], H[s]) : at[s] || []; }); if (dlg.open && $('#dbody .stat')) { const y = dlg.scrollTop; stats(); dlg.scrollTop = y; } }, () => { });
     db.collection('seasons').orderBy('at', 'desc').limit(20).onSnapshot(q => { past = q.docs.map(d => season(d.data())).filter(Boolean); }, () => { });
     SEATS.forEach(s => db.doc('players/' + s).onSnapshot(snap => {
       if (!snap.exists && snap.metadata.fromCache) return; const first = !loaded[s]; let v = snap.exists ? norm(snap.data()) : null; if (first && mine && saved.mineSeat === s) { v = join(v, mine); }
       const own = s === seat; if (own && (pend || writing || dirty) && P[s]) v = join(v, P[s]); P[s] = v; loaded[s] = true;
       if (loaded.red && loaded.blue && !snap.metadata.fromCache) { clearTimeout(timer); if (late) { late = false; note(''); } }
-      if (loaded.red && loaded.blue && !seat) { if (SEATS.includes(saved.seat) && P[saved.seat]) { seat = saved.seat; if (mine) { dirty = true; flush(); } } else if (!$('#dlg').open) lobby(); else if (ROOM && $('#dbody .seats')) lobby(); } else if (own && !v) { seat = null; lobby(); }
+      if (loaded.red && loaded.blue && !seat) { if (SEATS.includes(saved.seat) && P[saved.seat]) { seat = saved.seat; if (mine) { dirty = true; flush(); } resend(); } else if (!$('#dlg').open) lobby(); else if (ROOM && $('#dbody .seats')) lobby(); } else if (own && !v) { seat = null; store.set({ hp: null }); lobby(); }
       render();
     }, () => { note('การเชื่อมต่อหลุด โหลดหน้านี้ใหม่เพื่อเล่นต่อกับอีกฝ่าย'); }));
   };
@@ -242,7 +243,7 @@
       case 'snd': Sound.on = !Sound.on; ls.set('quest-duel-mute', !Sound.on); return snd();
       case 'copy': case 'send': return share();
       case 'load': { const e = receive($('#inp').value); if (seat || e) $('#err').textContent = e || 'รับผลแล้ว'; return; }
-      case 'wipe': if (b.dataset.sure) { try { await archive(); if (mode === 'online') for (const s of SEATS) { await db.doc('players/' + s).delete(); await db.doc('history/' + s).delete(); } } catch { $('#err').textContent = 'ลบไม่สำเร็จ ลองอีกครั้ง'; return; } P = { red: null, blue: null }; H = { red: [], blue: [] }; seat = null; pend = dirty = hDirty = false; store.set({ H: null, red: null, blue: null, mine: null, pend: false, seat: null }); render(); return lobby(); } b.dataset.sure = 1; b.textContent = 'กดอีกครั้งเพื่อยืนยัน'; return;
+      case 'wipe': if (b.dataset.sure) { try { await archive(); if (mode === 'online') for (const s of SEATS) { await db.doc('players/' + s).delete(); await db.doc('history/' + s).delete(); } } catch { $('#err').textContent = 'ลบไม่สำเร็จ ลองอีกครั้ง'; return; } P = { red: null, blue: null }; H = { red: [], blue: [] }; seat = null; pend = dirty = hDirty = false; store.set({ H: null, hp: null, red: null, blue: null, mine: null, pend: false, seat: null }); render(); return lobby(); } b.dataset.sure = 1; b.textContent = 'กดอีกครั้งเพื่อยืนยัน'; return;
     }
   });
   document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'enter') { const id = roomIn($('#rl').value); if (id) enter(id); else $('#err').textContent = 'ลิงก์ห้องไม่ครบ คัดลอกมาใหม่ทั้งลิงก์'; } if (e.target.id === 'join') { draft.name = $('#nm').value.trim(); take(draft.s); } if (e.target.id === 'unlock') { const n = sel; if ($('#cd').value.trim() === code(n).join('')) { P[seat].res[n].c = 1; save(); Sound.play('win'); level(n); } else { Sound.play('bad'); $('#err').textContent = 'รหัสยังไม่ถูก ถามอีกฝ่ายดูอีกที'; } } });
