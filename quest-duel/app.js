@@ -40,7 +40,7 @@
   const flush = async () => {
     if (writing || !dirty || !db) return; writing = true; dirty = false; const s = seat;
     try { await db.doc('players/' + s).set(structuredClone(P[s])); if (!dirty) { pend = false; store.set({ pend: false }); } denied = false; note(''); }
-    catch (e) { if (e?.code === 'invalid_argument') { denied = true; note('บันทึกขึ้นเกมร่วมไม่ได้ ให้เจ้าของเกมตั้งสิทธิ์คุณเป็น Editor หรือ Contributor ระหว่างนี้ผลเก็บอยู่ในเครื่องนี้ และส่งเป็นรหัสผลได้ในหน้าตั้งค่า'); } else { dirty = true; note('ยังส่งผลขึ้นเกมร่วมไม่ได้ กำลังลองใหม่'); setTimeout(flush, 5000 + Math.random() * 3000); } }
+    catch (e) { if (e?.code === 'invalid_argument') { denied = true; note('บันทึกขึ้นเกมร่วมไม่ได้ ผลเก็บอยู่ในเครื่องนี้ กดรูปตัวละครมุมขวาบนเพื่อคัดลอกรหัสผลส่งให้อีกฝ่าย หรือให้เจ้าของเกมเชิญคุณเป็น Editor'); } else { dirty = true; note('ยังส่งผลขึ้นเกมร่วมไม่ได้ กำลังลองใหม่'); setTimeout(flush, 5000 + Math.random() * 3000); } }
     writing = false; if (dirty && !denied) setTimeout(flush, 400);
   };
   const note = s => { const e = $('#note'); e.textContent = s; e.hidden = !s; };
@@ -157,6 +157,7 @@
     let v; try { v = JSON.parse(decodeURIComponent(escape(atob(/QD2\.([\w-]+)/.exec(text)[1].replace(/-/g, '+').replace(/_/g, '/'))))); v.red = fat(v.red); v.blue = fat(v.blue); if (!SEATS.includes(v.seat) || !v[v.seat]) throw 0; } catch { return 'อ่านผลไม่ได้ ตรวจว่าคัดลอกมาครบทั้งลิงก์'; }
     for (const s of SEATS) if (v[s] && P[s] && v[s].name !== P[s].name) return `ฝ่าย${TH[s]}ในเครื่องนี้คือ ${P[s].name} แต่ในลิงก์คือ ${v[s].name} จึงยังไม่รวมผล ให้คนหนึ่งเริ่มเกมใหม่ในตั้งค่า แล้วเปิดลิงก์ของอีกคน`;
     SEATS.forEach(s => { if (mode === 'local' || s !== seat) P[s] = join(P[s], v[s]); }); if (mode === 'local') store.set({ red: P.red, blue: P.blue });
+    const o = seat && other(seat); if (mode === 'online' && !denied && o && v[o]) db.doc('players/' + o).set(structuredClone(P[o])).catch(() => note('รับผลแล้วแต่ยังบันทึกขึ้นเกมร่วมไม่ได้ วางรหัสอีกครั้ง'));
     if (!seat) { const me = other(v.seat); if (P[me]) { seat = me; store.set({ seat }); } else { render(); signup(me); $('#dbody h2').insertAdjacentHTML('afterend', `<p>${esc(v[v.seat].name)} ชวนคุณแข่ง คุณอยู่ฝ่าย${TH[me]}</p>`); return ''; } }
     render(); return '';
   };
@@ -168,7 +169,7 @@
   const fromHash = () => { const h = location.hash; if (!h.startsWith('#r=')) return; history.replaceState(null, '', location.pathname); const e = receive(h); note(e || (seat ? `รับผลล่าสุดแล้ว คุณเล่นเป็น ${P[seat].name} ฝ่าย${TH[seat]}` : '')); };
   const settings = () => {
     show(`<h2>ตั้งค่า</h2><p>${mode === 'online' && !denied ? 'ผลบันทึกในเกมร่วมอัตโนมัติ อีกฝ่ายเห็นได้เมื่อเปิดหน้านี้' : 'ผลเก็บอยู่ในเบราว์เซอร์เครื่องนี้ เล่นสลับกันในเครื่องเดียว หรือส่งผลไปอีกเครื่องด้านล่าง'}</p><div class="row"><button type="button" id="seatbtn">เปลี่ยนฝ่าย</button></div>
-    ${seat && (mode === 'local' || denied) ? `<h3>ส่งผลให้อีกเครื่อง</h3><p>${WEB ? 'ส่งลิงก์นี้ทางแชต อีกฝ่ายเปิดแล้วคะแนนเข้าเอง' : 'คัดลอกรหัสนี้ส่งทางแชต แล้วให้อีกฝ่ายวางในช่องรับผล'}</p><textarea id="out" readonly rows="3" aria-label="ผลของคุณ">${link()}</textarea><div class="row"><button type="button" class="cta" id="copy">${WEB ? 'ส่งลิงก์ผล' : 'คัดลอกรหัสผล'}</button></div><h3>รับผลจากอีกฝ่าย</h3><textarea id="inp" rows="3" aria-label="วางลิงก์หรือรหัสผลของอีกฝ่าย"></textarea><div class="row"><button type="button" id="load">รับผล</button></div>` : ''}<p class="err" id="err" role="status"></p>
+    ${seat ? `<h3>ส่งผลให้อีกเครื่อง</h3><p>${WEB ? 'ส่งลิงก์นี้ทางแชต อีกฝ่ายเปิดแล้วคะแนนเข้าเอง' : 'คัดลอกรหัสนี้ส่งทางแชต แล้วให้อีกฝ่ายวางในช่องรับผล'}</p><textarea id="out" readonly rows="3" aria-label="ผลของคุณ">${link()}</textarea><div class="row"><button type="button" class="cta" id="copy">${WEB ? 'ส่งลิงก์ผล' : 'คัดลอกรหัสผล'}</button></div><h3>รับผลจากอีกฝ่าย</h3><textarea id="inp" rows="3" aria-label="วางลิงก์หรือรหัสผลของอีกฝ่าย"></textarea><div class="row"><button type="button" id="load">รับผล</button></div>` : ''}<p class="err" id="err" role="status"></p>
     <h3>เริ่มเกมใหม่ทั้งหมด</h3><p>ลบผลของทั้งสองฝ่าย กู้คืนไม่ได้</p><div class="row"><button type="button" id="wipe" class="danger">ลบแล้วเริ่มใหม่</button></div>`);
   };
 
