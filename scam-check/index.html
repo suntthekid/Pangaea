@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>เช็กก่อนโอน – ตรวจเลขบัญชีและเบอร์โทร</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="urgent" href="#help"><b>โอนเงินไปแล้ว?</b> ดูสิ่งที่ต้องทำทันที</a>
+<main>
+  <header>
+    <h1>เช็กก่อนโอน</h1>
+    <p>ตรวจเลขบัญชีหรือเบอร์โทรกับฐานข้อมูลจริง ก่อนกดโอนเงิน</p>
+  </header>
+
+  <form id="form" class="search">
+    <label for="q">เลขบัญชี เบอร์โทร หรือข้อความแชตที่ได้รับ</label>
+    <textarea id="q" rows="2" autocomplete="off" spellcheck="false" aria-describedby="qHint qErr"></textarea>
+    <p id="qErr" class="err" role="alert"></p>
+    <button class="primary">เริ่มตรวจ</button>
+    <p id="qHint" class="muted">วางทั้งข้อความได้ ระบบจะหาเลขให้ ข้อมูลอยู่ในเครื่องคุณเท่านั้น</p>
+  </form>
+  <div id="picks" class="picks" hidden></div>
+
+  <div id="result" hidden>
+    <section id="verdict" class="verdict" aria-live="polite" tabindex="-1">
+      <p class="num"><span id="vType"></span> <b id="vNum"></b> <button type="button" id="swap" class="link" hidden></button></p>
+      <h2 id="vTitle"></h2>
+      <p id="vText"></p>
+      <ul id="vReasons"></ul>
+    </section>
+
+    <section>
+      <h2>1. เช็กกับฐานข้อมูล</h2>
+      <p class="muted">กดปุ่มเพื่อคัดลอกเลขและเปิดเว็บ วางเลขในเว็บนั้น แล้วกลับมาบันทึกผลที่เห็น</p>
+      <div id="sources"></div>
+    </section>
+
+    <section>
+      <h2>2. เกิดเรื่องเหล่านี้ไหม</h2>
+      <p class="muted">บัญชีใหม่ของคนโกงมักยังไม่มีใครแจ้ง พฤติกรรมจึงบอกได้มากกว่าฐานข้อมูล</p>
+      <div id="flags"></div>
+      <label class="check none"><input type="checkbox" id="noFlags"> <span>อ่านครบแล้ว ไม่มีข้อไหนตรง</span></label>
+    </section>
+
+    <section>
+      <h2>3. จดไว้เตือนตัวเอง</h2>
+      <form id="saveForm" class="row">
+        <label>ระดับ
+          <select id="sStatus"><option value="scam">มิจฉาชีพ</option><option value="suspect">น่าสงสัย</option></select>
+        </label>
+        <label class="grow">บันทึกช่วยจำ
+          <input id="sNote" maxlength="200" autocomplete="off">
+        </label>
+        <button>บันทึกเลขนี้</button>
+      </form>
+    </section>
+  </div>
+
+  <section>
+    <h2>สมุดเตือนภัยของฉัน</h2>
+    <p id="listEmpty" class="muted">ยังไม่มีเลขที่จดไว้ เมื่อตรวจเลขที่อยู่ในสมุด ระบบจะเตือนทันที</p>
+    <ul id="list" class="list"></ul>
+    <div class="actions">
+      <button type="button" id="export">ส่งออกไฟล์</button>
+      <button type="button" id="importBtn">นำเข้าไฟล์</button>
+      <input type="file" id="import" accept="application/json,.json" hidden>
+    </div>
+    <p id="listMsg" class="muted" role="status"></p>
+    <p class="muted">ใช้แบ่งกันในครอบครัวได้ แต่ไม่ควรโพสต์สาธารณะ การกล่าวหาผิดคนอาจมีความผิดตามกฎหมาย ให้แจ้งผ่านช่องทางทางการแทน</p>
+  </section>
+
+  <section id="help" class="help">
+    <h2>ถ้าโอนเงินไปแล้ว</h2>
+    <ol>
+      <li><b>โทรทันที</b> ขอระงับบัญชีปลายทาง โทรธนาคารของคุณ หรือสายด่วน 1441 (24 ชั่วโมง)
+        <a class="call" href="tel:1441">โทร 1441</a></li>
+      <li><b>เก็บหลักฐาน</b> สลิป ภาพแชต เลขบัญชีปลายทาง ลิงก์เพจหรือโปรไฟล์ อย่าเพิ่งลบแชตหรือบล็อก</li>
+      <li><b>แจ้งความภายใน 72 ชั่วโมง</b> หลังแจ้งธนาคาร ที่ <a href="https://www.thaipoliceonline.go.th/" target="_blank" rel="noopener noreferrer">thaipoliceonline.go.th</a> หรือสถานีตำรวจแห่งใดก็ได้</li>
+      <li><b>ระวังโดนซ้ำ</b> คนที่ทักมาอ้างว่าช่วยเอาเงินคืนได้โดยเก็บค่าดำเนินการก่อน มักเป็นมิจฉาชีพ</li>
+    </ol>
+    <h3>เบอร์แจ้งอายัดของธนาคาร</h3>
+    <ul id="banks" class="banks"></ul>
+    <p class="muted">เบอร์จากหน้าแรก thaipoliceonline.go.th ตรวจเมื่อ 30 ธันวาคม 2569 ธนาคารอื่นให้ใช้เบอร์หลังบัตรหรือในแอปธนาคาร</p>
+  </section>
+</main>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
