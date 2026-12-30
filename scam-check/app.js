@@ -3,7 +3,8 @@ const C = window.ScamCore;
 const $ = id => document.getElementById(id);
 const STORE = 'scamcheck.list';
 
-// ไม่มีแหล่งใดมี API เปิดให้เรียกจากหน้าเว็บ จึงเปิดเว็บทางการให้ผู้ใช้เช็กเอง
+// ค้นอัตโนมัติได้เฉพาะ Blacklistseller และเฉพาะเมื่อรันผ่าน server.js แหล่งอื่นเปิดเว็บให้เช็กเอง
+let api = { ready: false, left: 0 };
 const SOURCES = [
   { id: 'checkgon', name: 'เช็กก่อน', by: 'ตำรวจไซเบอร์ · บัญชีและเบอร์โทร', url: 'https://checkgon.go.th/' },
   { id: 'chaladohn', name: 'ฉลาดโอน', by: 'โครงการร่วมกับ กสทช. และตำรวจ · บัญชี พร้อมเพย์ ชื่อ', url: 'https://www.chaladohn.com/' },
@@ -93,10 +94,38 @@ function renderSources() {
       i.addEventListener('change', () => { cur.sources[s.id] = v; update(); });
       return el('label', { className: `opt ${v}` }, i, el('span', { textContent: t }));
     });
+    if (s.id === 'blacklistseller' && api.ready && ['mobile', 'landline', 'citizen', 'account'].includes(cur.classified.type)) {
+      const auto = el('button', { type: 'button', textContent: `ค้นอัตโนมัติ (วันนี้เหลือ ${api.left})`, disabled: !api.left });
+      auto.addEventListener('click', () => autoCheck(s.id, auto, msg, opts));
+      opts.unshift(auto);
+    }
     return el('fieldset', { className: 'source' },
       el('legend', { textContent: s.name }), el('p', { className: 'muted', textContent: s.by }),
       el('div', { className: 'srow' }, open, ...opts), msg);
   }));
+}
+
+async function autoCheck(id, button, msg, opts) {
+  const mine = cur; // ผู้ใช้อาจเปลี่ยนเลขระหว่างรอ
+  const { number, type } = mine.classified;
+  button.disabled = true;
+  msg.textContent = 'กำลังส่งเลขไปค้นที่ Blacklistseller';
+  try {
+    const res = await fetch('api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ number, type }) });
+    const r = await res.json();
+    if (!res.ok || typeof r.found !== 'boolean') throw new Error(r.error || 'ค้นไม่สำเร็จ เช็กผ่านเว็บแทน');
+    api.left = r.left;
+    if (mine !== cur || mine.classified.type !== type) return;
+    const v = r.found ? 'found' : 'clear';
+    cur.sources[id] = v;
+    opts.find(o => o.classList.contains(v)).querySelector('input').checked = true;
+    msg.textContent = r.found ? `พบรายงาน${r.count ? ` ${r.count} รายการ` : ''}` : 'ไม่พบรายงานในฐานข้อมูลนี้';
+    update();
+  } catch (e) {
+    msg.textContent = e instanceof TypeError || e instanceof SyntaxError ? 'ค้นไม่สำเร็จ เช็กผ่านเว็บแทน' : e.message;
+  }
+  button.textContent = `ค้นอัตโนมัติ (วันนี้เหลือ ${api.left})`;
+  button.disabled = !api.left;
 }
 
 function renderList() {
@@ -148,7 +177,7 @@ $('form').addEventListener('submit', ev => {
 $('q').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form').requestSubmit(); }
 });
-$('swap').addEventListener('click', () => { cur.classified = { type: 'account', number: cur.classified.number }; update(); });
+$('swap').addEventListener('click', () => { cur.classified = { type: 'account', number: cur.classified.number }; cur.sources = {}; renderSources(); update(); });
 
 $('flags').append(...FLAGS.map((f, i) => {
   const box = el('input', { type: 'checkbox', value: i });
@@ -189,3 +218,11 @@ $('import').addEventListener('change', async () => {
 $('banks').append(...BANKS.map(([n, tel, ext]) =>
   el('li', {}, el('span', { textContent: n }), el('a', { href: `tel:${tel.replace(/-/g, '')}`, textContent: tel }), el('small', { textContent: ext }))));
 renderList();
+
+if (location.protocol.startsWith('http')) {
+  fetch('api/status').then(r => (r.ok ? r.json() : null)).then(s => {
+    if (!s || !s.ready) return;
+    api = s;
+    if (cur && !Object.keys(cur.sources).length) renderSources();
+  }).catch(() => { /* เปิดแบบไม่มีเซิร์ฟเวอร์: ใช้เช็กเองตามเดิม */ });
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>เช็กก่อนโอน – ตรวจเลขบัญชีและเบอร์โทร</title>
 <link rel="stylesheet" href="style.css">
@@ -21,7 +21,7 @@
     <textarea id="q" rows="2" autocomplete="off" spellcheck="false" aria-describedby="qHint qErr"></textarea>
     <p id="qErr" class="err" role="alert"></p>
     <button class="primary">เริ่มตรวจ</button>
-    <p id="qHint" class="muted">วางทั้งข้อความได้ ระบบจะหาเลขให้ ข้อมูลอยู่ในเครื่องคุณเท่านั้น</p>
+    <p id="qHint" class="muted">วางทั้งข้อความได้ ระบบจะหาเลขให้ เลขไม่ถูกส่งออกจนกว่าคุณจะกดค้นหรือนำไปวางในเว็บอื่น</p>
   </form>
   <div id="picks" class="picks" hidden></div>
 
