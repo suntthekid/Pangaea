@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>รอยแยกแพนเจีย</title>
+<meta name="claude:search" content="เกมวิ่งยิงด้านข้าง (run and gun, side-scrolling shooter, platformer) ภาษาไทย ผู้เล่นเป็นนักสำรวจธรณีวิ่ง กระโดด และยิงผลึกแปดทิศ สู้กับสัตว์ดึกดำบรรพ์บนมหาทวีปแพนเจีย มี 3 ด่าน 3 บอส อาวุธหินสี เล่นได้ทั้งคีย์บอร์ดและจอสัมผัส ฉากสีปะการัง ลาวา และแนวปะการังสีเขียวน้ำทะเล">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;600&display=swap">
+<style>
+:root{--plum:#2b1838;--coral:#ef7f6b;--sun:#ffd23f;--cream:#fff3dc;--teal:#1f7a72}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--plum);color:var(--cream);color-scheme:dark;font:400 16px/1.5 Mitr,"Noto Sans Thai",Tahoma,sans-serif;overflow:hidden;overscroll-behavior:none}
+[hidden]{display:none!important}
+#app{height:100vh;height:100dvh;position:relative;display:grid;place-items:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:6px 16px;padding:8px 12px;z-index:2}
+#hud span{background:var(--plum);border-radius:8px;padding:3px 10px;white-space:nowrap;font-size:15px}
+#hearts{color:#ff8f7d;letter-spacing:1px}
+#score{margin-left:auto;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+#hud button{background:var(--plum);border-radius:8px;min-height:44px;min-width:44px;padding:0 12px;font-size:15px}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#menu{position:absolute;z-index:3;left:max(5vw,calc(50vw - 84vh));top:50%;transform:translateY(-50%);width:min(400px,46vw);max-height:calc(100dvh - 20px);overflow:auto;background:var(--plum);padding:26px 28px;border-radius:14px}
+h1{font-weight:600;font-size:clamp(30px,4.4vw,46px);line-height:1.15;margin:0 0 8px;color:var(--sun)}
+p{margin:0 0 14px;text-wrap:balance}
+#menu:not([hidden])~#pad{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.row button{background:#54345f;border-radius:10px;min-height:46px;padding:8px 16px}
+.row button:hover{background:#6d467a}
+.row button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--sun)}
+.row button.go{background:var(--sun);color:var(--plum);font-weight:600;padding-inline:26px}
+.row button.go:hover{background:#ffe07a}
+#keys{display:none}
+kbd{font:inherit;font-size:14px;background:#54345f;border-radius:6px;padding:1px 8px;white-space:nowrap}
+#pad{display:none}
+.touch #pad{display:block;position:absolute;inset:auto 0 0;height:min(56%,190px);z-index:2;pointer-events:none}
+#pad>*{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;background:#fff3dc38;border:2px solid #fff3dc99}
+#stick{left:18px;bottom:18px;width:136px;height:136px}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--cream);opacity:.85;pointer-events:none}
+#bFire,#bJump{width:82px;height:82px;font-weight:600;color:#fff;text-shadow:0 1px 3px #0009}
+#bFire{right:18px;bottom:70px;background:#ef7f6bb0!important}
+#bJump{right:112px;bottom:18px;background:#1f7a72b0!important}
+#pad .on{filter:brightness(1.35)}
+/* จอแนวตั้ง: ภาพเกมอยู่บน เมนูหรือปุ่มอยู่ล่าง */
+@media(max-aspect-ratio:11/10){
+ #app{grid-template-rows:auto auto minmax(0,1fr);place-items:stretch}
+ #hud{position:static;padding:8px;gap:6px;flex-wrap:wrap}
+ #hud span{padding-inline:8px;background:#442a50}
+ #hud button{background:#442a50}
+ #stage{width:100vw}
+ #menu{position:static;transform:none;width:auto;max-height:none;border-radius:0;padding:22px 20px}
+ h1{font-size:36px}
+ #menu:not([hidden])~#keys{display:none}
+ .touch #pad{position:relative;inset:auto;height:100%;max-height:330px;align-self:center}
+ #stick{width:156px;height:156px;bottom:auto;top:60px}
+ #bFire{bottom:auto;top:48px}#bJump{bottom:auto;top:140px;right:96px}
+ body:not(.touch) #keys{display:block;padding:22px 20px}
+}
+@media(max-width:600px) and (max-aspect-ratio:11/10){#hud{display:grid;grid-template:'a b c c' 'd d e f'/auto auto 1fr auto}#hearts{grid-area:a}#lives{grid-area:b}#gem{grid-area:c;justify-self:start}#score{grid-area:d;margin:0;justify-self:start}#bPause{grid-area:e;justify-self:end}#bMute{grid-area:f}}
+@media(max-height:430px) and (min-aspect-ratio:11/10){#menu{padding:14px 18px;width:min(440px,60vw)}h1{font-size:28px}p{margin-bottom:6px;font-size:15px}}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="hud">
+  <span id="hearts" role="img" aria-label="พลังชีวิต"></span><span id="lives"></span><span id="gem"></span><span id="score"></span>
+  <button id="bPause">พัก</button><button id="bMute">ปิดเสียง</button>
+ </div>
+ <div id="stage"><canvas id="cv" aria-label="ภาพเกม"></canvas></div>
+ <div id="menu"></div>
+ <div id="keys"><p>เดินและเล็ง <kbd>ลูกศร</kbd> หรือ <kbd>WASD</kbd></p><p>ยิง <kbd>J</kbd> หรือ <kbd>Z</kbd> (กดค้างได้) กระโดด <kbd>K</kbd> <kbd>X</kbd> หรือ <kbd>Space</kbd></p><p>ยืนเล็งอยู่กับที่ <kbd>L</kbd> หรือ <kbd>C</kbd> ค้าง ลงจากแท่น <kbd>ลง</kbd> + กระโดด พัก <kbd>P</kbd></p></div>
+ <div id="pad"><div id="stick"><div id="knob"></div></div><button id="bJump">โดด</button><button id="bFire">ยิง</button></div>
+</div>
+<script src="levels.js"></script>
+<script src="audio.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
